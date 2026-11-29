@@ -36,7 +36,7 @@ const AR = {
   "Upcoming Events":"المناسبات القادمة","Global Event Calendar":"تقويم المناسبات العالمي","Opportunity Finder":"مكتشف الفرص",
   "Trademark Checker":"فاحص العلامات التجارية","Confirmed Restrictions":"القيود المؤكدة","Maybe Risk":"مخاطر محتملة","Phrase Risk Analysis":"تحليل مخاطر العبارات",
   "Saved Niches":"النيتشات المحفوظة","Favorites":"المفضلة","Watchlist":"قائمة المتابعة","Niche Comparison":"مقارنة النيتشات","Research History":"سجل البحث",
-  "Reports and Exports":"التقارير والتصدير","Database Statistics":"إحصاءات قواعد البيانات","Research Sources":"مصادر البحث","RAMO Connection":"اتصال RAMO","Settings":"الإعدادات",
+  "Reports and Exports":"التقارير والتصدير","API Manager":"مدير واجهات API","Database Statistics":"إحصاءات قواعد البيانات","Research Sources":"مصادر البحث","RAMO Connection":"اتصال RAMO","Settings":"الإعدادات",
   "Connected":"متصل","Connecting…":"جارٍ الاتصال…","Research engine busy":"محرك البحث مشغول","Disconnected":"غير متصل","Connection error":"خطأ في الاتصال",
   "Opportunity":"الفرصة","Demand":"الطلب","Competition":"المنافسة","Popularity":"الشعبية","Growth":"النمو","Confidence":"الثقة","Risk":"المخاطر",
   "Start research":"ابدأ البحث","Search":"بحث","Filters":"الفلاتر","Reset":"إعادة تعيين","Sort by":"ترتيب حسب","Product":"المنتج","Period":"الفترة",
@@ -57,7 +57,7 @@ const NAV = [
   ["Opportunities", [["seasonal","Seasonal Niches","leaf"],["evergreen","Evergreen Niches","infinity"],["upcoming","Upcoming Events","clock"],["calendar","Global Event Calendar","cal"],["opportunity","Opportunity Finder","target"]]],
   ["Protection", [["trademark","Trademark Checker","shield"],["confirmed","Confirmed Restrictions","ban"],["maybe","Maybe Risk","alert"],["phrase","Phrase Risk Analysis","text"]]],
   ["Workspace", [["saved","Saved Niches","bookmark"],["favorites","Favorites","star"],["watchlist","Watchlist","eye"],["compare","Niche Comparison","cols"],["history","Research History","clock"],["exports","Reports and Exports","down"]]],
-  ["System", [["stats","Database Statistics","db"],["sources","Research Sources","source"],["connection","RAMO Connection","plug"],["settings","Settings","gear"]]],
+  ["System", [["stats","Database Statistics","db"],["sources","Research Sources","source"],["apis","API Manager","key"],["connection","RAMO Connection","plug"],["settings","Settings","gear"]]],
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[1].map(i => [i[0], i[1]])));
 
@@ -66,10 +66,12 @@ const isPublic = /github\.io$/.test(location.hostname);
 const apiBase = () => (LS.get("apiBase", "") || "").replace(/\/$/, "");
 const conn = {state: "wait", detail: "", jobs: 0, last: 0, fails: 0};
 let skew = 0; const now = () => new Date(Date.now() + skew), nowMs = () => Date.now() + skew;
+const imgUrl = (nid, iid) => `${apiBase()}/api/market/niches/${nid}/gallery/${iid}${apiBase() && LS.get("accessKey", "") ? "?k=" + encodeURIComponent(LS.get("accessKey", "")) : ""}`;
 class ApiError extends Error { constructor(m, s) { super(m); this.status = s; } }
 async function api(path, opt = {}) {
   if (isPublic && !apiBase()) throw new ApiError("This public site is not connected to a RAMO engine. Use the local FindNich app (Start FindNich.cmd) or set a RAMO address in Settings.", 0);
   const init = {method: opt.method || "GET", headers: {"Content-Type": "application/json", "X-FindNich": "1"}};
+  if (apiBase()) { if (LS.get("accessKey", "")) init.headers["X-FindNich-Key"] = LS.get("accessKey", ""); if (LS.get("adminKey", "")) init.headers["X-FindNich-Admin"] = LS.get("adminKey", ""); }
   if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), opt.timeout || 45000);
   init.signal = ctl.signal;
@@ -169,7 +171,7 @@ async function loadThumb(el) {
     let g = thumbs.get(id);
     if (!g) { g = await api(`/niches/${id}/gallery?cached_only=true`); thumbs.set(id, g); }
     const it = (g.items || []).find(i => i.kind !== "inspiration") || (g.items || [])[0];
-    if (it) { const im = new Image(); im.alt = it.title || it.alt || ""; im.loading = "lazy"; im.onload = () => { el.querySelector(".init")?.remove(); el.prepend(im); }; im.src = `${apiBase()}/api/market/niches/${id}/gallery/${it.id}`; }
+    if (it) { const im = new Image(); im.alt = it.title || it.alt || ""; im.loading = "lazy"; im.onload = () => { el.querySelector(".init")?.remove(); el.prepend(im); }; im.src = imgUrl(id, it.id); }
     else if (autoCollect.budget-- > 0) queueCollect(el, id);
     else el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} open to collect images</span>`);
   } catch {}
@@ -353,7 +355,7 @@ const TABS = {
       const kinds = [...new Set(items.map(i => i.kind || "product_example"))];
       el.innerHTML = `<div class="bar" style="justify-content:space-between;margin-bottom:12px"><p class="note" style="margin:0"><b>${items.length}</b> of 10 real images verified. ${items.length < 10 ? "Fewer than ten valid, relevant images were available from permitted sources — no filler is added." : ""}</p>
         <div class="bar"><div class="chips">${["all", ...kinds].map(k => `<button class="chip ${k === "all" ? "on" : ""}" data-gk="${k}">${esc(label(k))}</button>`).join("")}</div><button class="btn sm" id="gref">${ic("refresh")}Re-collect</button></div></div>
-        ${items.length ? `<div class="gal">${items.map((i, x) => `<div class="card gi" data-gi="${x}" data-kind="${esc(i.kind || "product_example")}"><div class="im"><img loading="lazy" src="${apiBase()}/api/market/niches/${n.id}/gallery/${i.id}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b><span class="pill ${i.kind === "inspiration" ? "" : "g"}">${esc(label(i.kind || "product_example"))}</span> <span class="note">${esc(i.source_name || "")}</span></div></div>`).join("")}</div>` : empty("No verified images yet", "No permitted source returned a relevant, valid image for this niche. " + (g.errors || []).slice(0, 2).join(" · "), "img")}`;
+        ${items.length ? gallerySections(n, items) : ""}${false ? `<div class="gal">${items.map((i, x) => `<div class="card gi" data-gi="${x}" data-kind="${esc(i.kind || "product_example")}"><div class="im"><img loading="lazy" src="${imgUrl(n.id, i.id)}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b><span class="pill ${i.kind === "inspiration" ? "" : "g"}">${esc(label(i.kind || "product_example"))}</span> <span class="note">${esc(i.source_name || "")}</span></div></div>`).join("")}</div>` : empty("No verified images yet", "No permitted source returned a relevant, valid image for this niche. " + (g.errors || []).slice(0, 2).join(" · "), "img")}`;
       $$("[data-gk]", el).forEach(b => b.onclick = () => { $$("[data-gk]", el).forEach(x => x.classList.remove("on")); b.classList.add("on"); $$("[data-gi]", el).forEach(g => g.style.display = b.dataset.gk === "all" || g.dataset.kind === b.dataset.gk ? "" : "none"); });
       $$("[data-gi]", el).forEach(g => { g.onclick = () => lightbox(n, items, +g.dataset.gi); g.querySelector("img").addEventListener("error", () => { g.hidden = true; }); });
       $("#gref").onclick = async () => { el.innerHTML = `<div class="sk" style="height:300px"></div>`; await api(`/niches/${n.id}/gallery?refresh=true`, {timeout: 150000}).catch(e => toast(e.message, true)); TABS.Gallery(n, el); };
@@ -389,12 +391,20 @@ const TABS = {
     el.innerHTML = c.length ? `<div class="card tw"><table class="t"><thead><tr><th>Niche</th><th class="num">${t("Opportunity")}</th><th>${t("Risk")}</th></tr></thead><tbody>${c.map(x => `<tr class="click" data-niche="${esc(x.id)}"><td><b>${esc(x.name)}</b></td><td class="num">${nf(x.opportunity)}</td><td>${riskPill(x.risk_level)}</td></tr>`).join("")}</tbody></table></div>` : empty("No sub-niches stored", "Deep research expands verified niches into sub-niches.", "cross");
   },
 };
+function gallerySections(n, items) {
+  const card = (i) => { const x = items.indexOf(i); return `<div class="card gi" data-gi="${x}" data-kind="${esc(i.kind || "product_example")}"><div class="im"><img loading="lazy" src="${imgUrl(n.id, i.id)}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b>${i.price != null ? `<span class="pill g">${nf(i.price, 2)} ${esc(i.currency || "")}</span> ` : ""}<span class="note">${esc(i.marketplace || i.source_name || "")}</span>${i.source_url ? ` · <a href="${esc(i.source_url)}" target="_blank" rel="noopener">view</a>` : ""}</div></div>`; };
+  const prod = items.filter(i => i.kind === "product_example"), insp = items.filter(i => i.kind !== "product_example");
+  return `<h3 style="margin:6px 0 10px">Actual products and designs <span class="pill ${prod.length >= 10 ? "g" : "y"}">${prod.length}/10</span></h3>
+    ${prod.length ? `<div class="gal">${prod.map(card).join("")}</div>` : `<div class="card">${empty("No product examples yet", "Real listing photos come from marketplace APIs. Configure Etsy in Settings → API Manager to collect T-shirt, hoodie and book product images.", "box", `<p><a class="btn" href="#apis">${ic("key")}Open API Manager</a></p>`)}</div>`}
+    <h3 style="margin:22px 0 10px">Visual inspiration <span class="pill">${insp.length}</span></h3><p class="note">Openly licensed photos related to the theme. Not product examples and not counted as competition.</p>
+    ${insp.length ? `<div class="gal">${insp.map(card).join("")}</div>` : ""}`;
+}
 function riskTable(f) {
   return `<div class="card tw"><table class="t"><thead><tr><th>Record</th><th>Database</th><th>${t("Country")}</th><th>${t("Status")}</th><th>Classes</th><th>Owner</th><th>Evidence</th></tr></thead><tbody>${f.slice(0, 60).map(x => { const e = x.evidence || x; return `<tr><td><b>${esc(e.term)}</b><div class="note">${esc(e.application_number || e.record_id || "")}</div></td><td><span class="pill ${x.kind === "confirmed" ? "r" : "y"}">${x.kind === "confirmed" ? "Confirmed" : "Maybe"}</span></td><td>${esc(e.jurisdiction || e.country)}</td><td>${esc(label(e.registration_status || e.risk_category))}</td><td>${esc([].concat(e.nice_classification || e.product_category || []).join(", ") || "—")}</td><td>${esc(e.trademark_owner || e.potential_rights_holder || "—")}</td><td>${e.source_url ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener">Source ${ic("ext")}</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function lightbox(n, items, i) {
   const lb = $("#lb"); lb.classList.add("on");
-  const draw = () => { const it = items[i]; lb.innerHTML = `<button class="ibtn x" data-lbx>${ic("x")}</button><button class="lbn prev" data-lbp>‹</button><img id="lbi" src="${apiBase()}/api/market/niches/${n.id}/gallery/${it.id}" alt="${esc(it.title || "")}"><button class="lbn next" data-lbn>›</button>
+  const draw = () => { const it = items[i]; lb.innerHTML = `<button class="ibtn x" data-lbx>${ic("x")}</button><button class="lbn prev" data-lbp>‹</button><img id="lbi" src="${imgUrl(n.id, it.id)}" alt="${esc(it.title || "")}"><button class="lbn next" data-lbn>›</button>
     <p><b>${esc(it.title || it.alt || "")}</b> · ${esc(label(it.kind || "product_example"))}${it.relevance != null ? ` · relevance ${Math.round(it.relevance * 100)}%` : ""}<br>${esc(it.license || "Rights remain with the owner")}${it.creator ? " · " + esc(it.creator) : ""} · ${esc(it.source_name || "")} · ${it.source_url ? `<a href="${esc(it.source_url)}" target="_blank" rel="noopener">source page</a>` : ""} · ${i + 1}/${items.length}</p>`;
     $("#lbi").onclick = e => e.target.classList.toggle("z"); };
   lb.onclick = e => { if (e.target.closest("[data-lbx]") || e.target === lb) lb.classList.remove("on"); if (e.target.closest("[data-lbp]")) { i = (i - 1 + items.length) % items.length; draw(); } if (e.target.closest("[data-lbn]")) { i = (i + 1) % items.length; draw(); } };
@@ -403,6 +413,7 @@ function lightbox(n, items, i) {
 
 /* ---------- pages ---------- */
 const PAGES = {
+  apis: v => apiManager(v),
   async dashboard(v) {
     v.innerHTML = header("Research", "Dashboard", "Live state of your local RAMO Market research engine.", `<a class="btn pri" href="#keyword">${ic("key")}${t("Start research")}</a><a class="btn" href="#discovery">${ic("radar")}Discover</a>`) +
       `<div class="grid g4" id="kpis">${Array.from({length: 8}, () => `<div class="card kpi"><div class="sk" style="height:58px"></div></div>`).join("")}</div>
@@ -563,11 +574,11 @@ const PAGES = {
   },
   settings(v) {
     v.innerHTML = header("System", "Settings") + `<div class="grid g2"><div class="card pad"><h3>Appearance</h3><div class="bar"><button class="btn" data-th="light">${ic("sun")}Light</button><button class="btn" data-th="dark">${ic("moon")}Dark</button><button class="btn" data-lg="en">English</button><button class="btn" data-lg="ar">العربية</button></div></div>
-      <div class="card pad"><h3>RAMO address</h3><p class="sub">Leave empty when using the local FindNich app (recommended). On the public site, set <code>http://127.0.0.1:5174</code> only if you enabled public-origin access locally.</p><div class="bar"><input class="in" id="ab" style="flex:1" value="${esc(apiBase())}" placeholder="same origin"><button class="btn pri" id="abs">${t("Save")}</button></div></div>
+      <div class="card pad"><h3>RAMO address</h3><p class="sub">Leave empty when using the local FindNich app (recommended). On the public site, set <code>http://127.0.0.1:5174</code> only if you enabled public-origin access locally.</p><div class="grid"><input class="in" id="ab" value="${esc(apiBase())}" placeholder="RAMO gateway URL, e.g. https://ramo.example.com (empty = same origin)"><input class="in" id="ak" type="password" placeholder="Access key${LS.get("accessKey", "") ? " (saved)" : ""}"><input class="in" id="adk" type="password" placeholder="Administrator key (only for API Manager changes)${LS.get("adminKey", "") ? " (saved)" : ""}"><button class="btn pri" id="abs">${t("Save")}</button></div></div>
       <div class="card pad"><h3>Notifications</h3><p class="sub">Browser notifications when a research job finishes.</p><button class="btn" id="nt">${ic("alert")}Enable notifications</button></div>
       <div class="card pad"><h3>API keys</h3><p class="sub">Marketplace and social API keys (Etsy, USPTO, …) are configured in RAMO Desktop → Market Lab 1 → Sources. Keys never reach this website.</p><a class="btn" href="#sources">Open sources</a></div></div>`;
     $$("[data-th]").forEach(b => b.onclick = () => setTheme(b.dataset.th)); $$("[data-lg]").forEach(b => b.onclick = () => { lang = b.dataset.lg; LS.set("lang", lang); applyLang(); route(); });
-    $("#abs").onclick = () => { LS.set("apiBase", $("#ab").value.trim()); toast("Saved"); health(); };
+    $("#abs").onclick = () => { LS.set("apiBase", $("#ab").value.trim()); if ($("#ak").value) LS.set("accessKey", $("#ak").value.trim()); if ($("#adk").value) LS.set("adminKey", $("#adk").value.trim()); toast("Saved"); health(); };
     $("#nt").onclick = async () => { const p = await Notification.requestPermission(); LS.set("notify", p === "granted"); toast(p === "granted" ? "Notifications enabled" : "Notifications blocked"); };
   },
 };
@@ -610,6 +621,47 @@ function publicGate(v, page) {
     <p>FindNich's research — keyword research, discovery, galleries, trademark checks and the 2.9M-record databases — is performed by RAMO Market Lab 1 on the owner's computer. This public GitHub Pages copy has no backend, so nothing here is simulated and no data is shown.</p>
     <p><b>On the RAMO computer:</b> open <code>Start FindNich.cmd</code> and use <code>http://127.0.0.1:5174</code> — the full application with live data.</p>
     <p class="bar"><a class="btn pri" href="../">${ic("ext")}About FindNich</a><a class="btn" href="#connection">${ic("plug")}Connection details</a></p></div></div>`;
+}
+
+
+const PLANNED = [
+  ["marketplace","Amazon Product Advertising API","Requires an Amazon Associates account with qualifying sales; adapter not implemented.","https://webservices.amazon.com/paapi5/documentation/"],
+  ["marketplace","eBay Browse API","Free developer account; adapter not implemented yet.","https://developer.ebay.com/my/keys"],
+  ["social","YouTube Data API v3","Free Google Cloud key; adapter not implemented yet (Agent Reach YouTube works without a key).","https://console.cloud.google.com/apis/library/youtube.googleapis.com"],
+  ["social","Reddit API","Free script app; adapter not implemented yet (Agent Reach Reddit works without a key).","https://www.reddit.com/prefs/apps"],
+  ["social","X / Twitter API","Free tier is write-only; search needs a paid plan — not used.","https://developer.x.com/"],
+  ["social","Instagram / Facebook Graph API","Requires a business account and app review; not implemented.","https://developers.facebook.com/"],
+  ["social","Pinterest API","Requires app approval; not implemented.","https://developers.pinterest.com/"],
+  ["social","TikTok Research API","Restricted to approved researchers; not implemented.","https://developers.tiktok.com/products/research-api/"],
+  ["trademark","USPTO Open Data Portal","Free API key; enables US trademark bulk import (adapter planned next).","https://data.uspto.gov/apis/getting-started"],
+  ["trademark","EUIPO","Bulk/API access requires an agreement with EUIPO.","https://dev.euipo.europa.eu/"],
+  ["trademark","WIPO Global Brand Database","Terms prohibit automated bulk collection — not used.","https://branddb.wipo.int/"],
+  ["events","Calendarific","Free tier key; adapter not implemented (Nager.Date + RAMO catalog are used).","https://calendarific.com/"],
+];
+async function apiManager(v) {
+  v.innerHTML = header("System", "API Manager", "Add credentials, test connections and let RAMO route each API to research automatically. Secrets are encrypted on this PC (Windows DPAPI) and never shown again.") + `<div id="am">${skel(3, 120)}</div>`;
+  let src; try { src = (await api("/sources")).sources; } catch (e) { $("#am").innerHTML = errBox(e, true); return; }
+  const configurable = src.filter(s => (s.fields || []).length || (s.requires || []).length);
+  const STAT = s => !s.enabled && !(s.missing || []).length ? ["Disabled", ""] : (s.missing || []).length ? ["Not configured", ""] : s.status === "ok" ? ["Connected", "g"] : s.status === "error" ? [/401|403|auth/i.test(s.last_error || "") ? "Authentication failed" : /429|quota|rate/i.test(s.last_error || "") ? "Rate limited" : "Temporarily unavailable", "r"] : ["Configured — not tested", "b"];
+  const groups = {marketplace: "Marketplaces", social: "Social media", trademark: "Trademark databases", search: "Search and images", events: "Events and trends", research: "Research sources"};
+  const row = s => { const st = STAT(s); return `<div class="card pad" style="margin-bottom:12px" data-api="${esc(s.id)}"><div class="bar" style="justify-content:space-between"><div><h3>${esc(s.name)}</h3><div class="meta">${(s.capabilities || []).map(c => `<span class="pill p">${esc(label(c))}</span>`).join("")}</div></div><span class="pill ${st[1]}">${st[0]}</span></div>
+    <p class="note">${esc(s.coverage || "")}</p>
+    <div class="grid g2" style="margin-top:8px">${(s.fields || (s.requires || []).map(k => ({key: k, label: label(k)}))).map(f => `<label class="field">${esc(f.label)}${f.help ? ` <span class="note">— ${esc(f.help)}</span>` : ""}<input class="in" data-f="${esc(f.key)}" type="${f.secret ? "password" : "text"}" autocomplete="off" placeholder="${s.config?.[f.key] ? (f.secret ? "•••••• saved (leave empty to keep)" : esc(s.config[f.key])) : "not set"}"></label>`).join("")}</div>
+    <div class="bar" style="margin-top:12px;justify-content:space-between"><div class="note">${s.last_success ? "Last success " + ago(s.last_success) : ""}${s.last_error ? ` · last error: ${esc(s.last_error.slice(0, 140))}` : ""}${s.calls ? ` · ${nf(s.calls)} requests` : ""}${s.signup_url || s.docs_url ? ` · <a href="${esc(s.signup_url || s.docs_url)}" target="_blank" rel="noopener">Get credentials ${ic("ext")}</a>` : ""}</div>
+    <div class="bar"><button class="btn sm" data-act="remove">Remove</button><button class="btn sm" data-act="${s.enabled ? "disable" : "enable"}">${s.enabled ? "Disable" : "Enable"}</button><button class="btn sm" data-act="test">Test connection</button><button class="btn sm pri" data-act="save">${t("Save")}</button></div></div><div class="note" data-out></div></div>`; };
+  const cats = {}; configurable.forEach(s => (cats[s.category || "research"] = cats[s.category || "research"] || []).push(s));
+  $("#am").innerHTML = Object.entries(groups).map(([k, g]) => (cats[k] || PLANNED.some(p => p[0] === k)) ? `<h2 style="font-size:17px;margin:22px 0 10px">${esc(g)}</h2>${(cats[k] || []).map(row).join("")}${PLANNED.filter(p => p[0] === k).map(p => `<div class="card pad" style="margin-bottom:12px;opacity:.85"><div class="bar" style="justify-content:space-between"><h3>${esc(p[1])}</h3><span class="pill">No adapter yet</span></div><p class="note">${esc(p[2])} <a href="${esc(p[3])}" target="_blank" rel="noopener">Provider site ${ic("ext")}</a></p></div>`).join("")}` : "").join("") +
+    `<h2 style="font-size:17px;margin:22px 0 10px">Custom API</h2><p class="note">Use the “Custom provider” card above (URL template with {term}, optional key) for simple JSON search APIs. APIs needing OAuth or complex mapping need a dedicated adapter — FindNich will not pretend they work.</p>`;
+  $$("[data-api]").forEach(card => $$("[data-act]", card).forEach(b => b.onclick = async () => {
+    const id = card.dataset.api, out = $("[data-out]", card), act = b.dataset.act; b.disabled = true;
+    try {
+      if (act === "save") { const config = {}; $$("[data-f]", card).forEach(i => { if (i.value.trim()) config[i.dataset.f] = i.value.trim(); }); await api(`/sources/${id}`, {method: "PUT", body: {enabled: true, config}}); out.textContent = "Saved and enabled. Testing…"; const r = await api(`/sources/${id}/test`, {method: "POST", body: {}, timeout: 120000}); out.textContent = (r.ok ? "✔ " : "✖ ") + (r.message || ""); }
+      if (act === "test") { const r = await api(`/sources/${id}/test`, {method: "POST", body: {}, timeout: 120000}); out.textContent = (r.ok ? "✔ " : "✖ ") + (r.message || ""); }
+      if (act === "enable" || act === "disable") { await api(`/sources/${id}`, {method: "PUT", body: {enabled: act === "enable"}}); apiManager(v); return; }
+      if (act === "remove") { if (!confirm("Remove the stored credentials for this API?")) { b.disabled = false; return; } const config = {}; $$("[data-f]", card).forEach(i => config[i.dataset.f] = ""); await api(`/sources/${id}`, {method: "PUT", body: {enabled: false, config}}); apiManager(v); return; }
+    } catch (e) { out.textContent = "✖ " + e.message; }
+    b.disabled = false;
+  }));
 }
 
 /* ---------- shell: sidebar, router, theme, language, search ---------- */
