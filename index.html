@@ -13,7 +13,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 </head>
 <body>
-<a href="#main" class="sr" style="position:absolute;left:-9999px">Skip to content</a>
+<a href="#main" class="skip">Skip to content</a>
 <header><div class="wrap bar">
   <a class="brand" href="#home"><img src="logo.svg" alt="">FindNich</a>
   <nav class="main" id="nav" aria-label="Main">
@@ -89,14 +89,14 @@
   <section>
     <h2 data-i18n="events.title">Global event calendar</h2>
     <p class="sub" data-i18n="events.sub">Upcoming commercial, religious, international and community events with preparation deadlines. Islamic dates are calculated estimates; official dates depend on moon sighting by national authorities.</p>
-    <div class="card" style="margin-bottom:18px"><b data-i18n="events.chart">Events per month (next 12 months)</b><div class="chart" id="chart"></div><div style="height:24px"></div></div>
+    <div class="card mb"><b data-i18n="events.chart">Events per month (next 12 months)</b><div class="chart" id="chart"></div><div class="sp24"></div></div>
     <div class="filters">
       <select id="fCat" aria-label="Category"><option value="" data-i18n="events.allCat">All categories</option></select>
       <select id="fCountry" aria-label="Country"><option value="" data-i18n="events.allCountry">All regions</option></select>
       <select id="fProduct" aria-label="Product lead time"><option value="pod">T-shirt / POD lead time</option><option value="kdp">KDP lead time</option></select>
     </div>
     <div class="list" id="evList" aria-live="polite"><div class="empty" data-i18n="events.loading">Loading calendar…</div></div>
-    <p style="color:var(--muted);font-size:13px;margin-top:12px" id="evNote"></p>
+    <p class="small" id="evNote"></p>
   </section>
 </div>
 
@@ -135,7 +135,7 @@
     <h2 data-i18n="contact.title">Contact</h2>
     <p data-i18n="contact.p">Questions, feedback or requests about FindNich, including privacy or data requests, can be sent through the project's public GitHub issue tracker.</p>
     <p><a class="btn primary" href="https://github.com/barbonselvar/findnich/issues" rel="noopener" data-i18n="contact.btn">Open a GitHub issue</a></p>
-    <p style="font-size:14px">Repository: <a href="https://github.com/barbonselvar/findnich" rel="noopener">github.com/barbonselvar/findnich</a></p>
+    <p class="small">Repository: <a href="https://github.com/barbonselvar/findnich" rel="noopener">github.com/barbonselvar/findnich</a></p>
   </section>
 </div>
 

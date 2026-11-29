@@ -92,7 +92,8 @@ function renderEvents() {
   const months = [...Array(12)].map((_, i) => { const d = new Date(now().getFullYear(), now().getMonth() + i, 1); return [d.getFullYear(), d.getMonth()]; });
   const counts = months.map(([y, m]) => events.filter(e => { const d = new Date(e.start); return d.getFullYear() === y && d.getMonth() === m && (!cat || e.category === cat) && (!cc || e.countries.includes(cc)); }).length);
   const max = Math.max(1, ...counts);
-  $("#chart").innerHTML = months.map(([y, m], i) => `<div style="height:${counts[i] / max * 100}%" title="${counts[i]}"><em>${counts[i]}</em><span>${new Date(y, m, 1).toLocaleDateString(lang === "ar" ? "ar" : "en", {month: "short"})}</span></div>`).join("");
+  $("#chart").innerHTML = months.map(([y, m], i) => `<div data-h="${counts[i] / max * 100}" title="${counts[i]}"><em>${counts[i]}</em><span>${new Date(y, m, 1).toLocaleDateString(lang === "ar" ? "ar" : "en", {month: "short"})}</span></div>`).join("");
+  document.querySelectorAll("#chart div").forEach(d => d.style.height = d.dataset.h + "%");
   $("#kEvents").textContent = events.filter(e => days(e.start) >= 0 && days(e.start) <= 60).length;
 }
 async function loadEvents() {
