@@ -808,37 +808,102 @@ function designForm(prefix) {
 const designBody = (p, nicheId) => clean({niche_id: nicheId, count: +$("#" + p + "n").value, style: $("#" + p + "s").value || null, strategy: $("#" + p + "g").value,
   text: $("#" + p + "t").value.trim() || null, tagline: $("#" + p + "l").value.trim() || null, background: $("#" + p + "b").value || null});
 TABS["Design Studio"] = async (n, el) => {
-  const risk = n.database_risk?.level || n.risk_level;
-  el.innerHTML = `<div class="card pad"><h3>Design Studio — ${esc(n.name)}</h3><p class="sub">RAMO builds a brief from this niche's research (audience: ${esc(n.audience || (n.product_types || []).join(", ") || "inferred")}, risk: ${esc(label(risk || "unknown"))}) and sends it to Image Studio Design mode. Every design is verified (exact lettering, no mockups, plain background) and corrected automatically. Trademark-risky wording is never placed automatically.</p>
-    ${designForm("ds")}<div class="bar" style="margin-top:14px;justify-content:space-between"><span class="note">Generation ≈ 20–30 s per image on this PC; verified designs typically 2–6 min including automatic corrections. You can leave the page.</span><button class="btn pri" id="dsgo">${ic("spark")}Generate designs</button></div><div id="dsbrief" class="note" style="margin-top:10px"></div></div><div id="dsg" style="margin-top:16px"></div>`;
-  $("#dsgo").onclick = async () => { $("#dsgo").disabled = true; try { const r = await api("/designs", {method: "POST", body: designBody("ds", n.id), timeout: 60000});
-      $("#dsbrief").innerHTML = r.briefs.map(b => `• Variation ${b.variation}: <b>${esc(label(b.style))}</b> — ${esc(b.rationale)}`).join("<br>"); toast(`${r.submitted.length + r.queued_later} designs queued in Image Studio`); }
-    catch (e) { toast(e.message, true); } $("#dsgo").disabled = false; };
-  designGallery($("#dsg"), `&niche_id=${encodeURIComponent(n.id)}`);
+  el.innerHTML = `<div id="gp"></div><div id="dsg" style="margin-top:16px"></div>`;
+  guidedPanel($("#gp", el), [n]);
+  designGallery($("#dsg", el), `&niche_id=${encodeURIComponent(n.id)}`);
 };
 PAGES.designs = v => { v.innerHTML = header("Designs", "Generated Designs", "Standalone print-ready artwork from Image Studio Design mode. Click a design for backgrounds, details and downloads.") + `<div id="dg"></div>`; designGallery($("#dg")); };
 PAGES.designauto = v => {
-  v.innerHTML = header("Designs", "Automatic Design", "Research → discovery → risk check → design brief → Image Studio → verification → gallery, without entering a niche.") +
-    `<div class="card pad"><div class="grid g3"><label class="field">${t("Period")}<select class="in" id="adp">${PERIODS.slice(0, 4).map(p => `<option value="${p[0]}">${t(p[1])}</option>`).join("")}</select></label>
+  v.innerHTML = header("Designs", "Automatic Design", "Step 1: RAMO discovers and analyses niches. Step 2: you select niches and describe the artwork. Step 3: RAMO enhances your description per niche and generates only when you confirm.") +
+    `<div class="card pad"><div class="grid g4" style="align-items:end"><label class="field">${t("Period")}<select class="in" id="adp">${PERIODS.slice(0, 4).map(p => `<option value="${p[0]}">${t(p[1])}</option>`).join("")}</select></label>
     <label class="field">Product<select class="in" id="adx">${PRODUCTS.slice(1, 6).map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join("")}</select></label>
-    <label class="field">Niches to design for<select class="in" id="adk"><option>1</option><option selected>3</option><option>5</option></select></label></div>${designForm("ad")}
-    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn pri" id="adgo">${ic("radar")}Discover & design</button></div><div id="adlog" class="stream"></div></div><div id="adg" style="margin-top:16px"></div>`;
+    <label class="field" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="adfull"> Fully automatic (RAMO also designs, no description)</label>
+    <button class="btn pri" id="adgo">${ic("radar")}Discover niches</button></div><div id="adlog" class="stream"></div></div>
+    <div id="adres" style="margin-top:16px"></div><div id="adguide" style="margin-top:16px"></div>`;
   const log = m => $("#adlog").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} — ${esc(m)}</div>`);
+  const showResults = (items, note) => {
+    $("#adres").innerHTML = `<div class="card tw"><div class="pad"><h3>Discovered niches</h3><p class="sub">${esc(note)} Select one or more, then describe your design.</p></div>
+      <table class="t"><thead><tr><th></th><th>Niche</th><th class="num">${t("Opportunity")}</th><th class="num">Listings</th><th>${t("Risk")}</th><th>Evidence</th></tr></thead><tbody>${items.map(n => `<tr><td><input type="checkbox" data-pick="${esc(n.id)}"></td><td><b>${esc(n.name)}</b></td><td class="num">${nf(n.opportunity)}</td><td class="num">${nf(n.competitor_count)}</td><td>${riskPill(n.risk_level)}</td><td><a href="javascript:void 0" data-niche="${esc(n.id)}">details</a></td></tr>`).join("")}</tbody></table>
+      <div class="pad bar" style="justify-content:flex-end"><button class="btn pri" id="adsel">${ic("spark")}Describe design for selected</button></div></div>`;
+    $("#adsel").onclick = () => { const ids = $$("[data-pick]:checked").map(c => c.dataset.pick); if (!ids.length) { toast("Select at least one niche", true); return; }
+      guidedPanel($("#adguide"), items.filter(n => ids.includes(n.id))); $("#adguide").scrollIntoView({behavior: "smooth"}); };
+  };
   $("#adgo").onclick = async () => {
     $("#adgo").disabled = true;
     try {
       const job = await api("/jobs", {method: "POST", body: {mode: "discovery", seeds: [], taxonomy: [$("#adx").value], period: {preset: $("#adp").value}, depth: 1, time_budget_min: 8, max_niches: 80}});
       log(`Discovery job started in RAMO (${job.name})`);
       let j; do { await new Promise(r => setTimeout(r, 5000)); j = await api(`/jobs/${job.id}`); log(`${label(j.status)} · ${j.counters?.dated_items || 0} dated items · ${j.counters?.discovered || 0} niches`); } while (["running", "queued"].includes(j.status));
-      let picks = (await api("/niches/search", {method: "POST", body: {job_id: job.id, limit: +$("#adk").value, sort: "opportunity", risk_levels: ["none", "low"]}})).items;
-      if (!picks.length) { log("No verified niche in this period — using the strongest recent verified niches instead (stated honestly)."); picks = (await api("/niches/search", {method: "POST", body: {limit: +$("#adk").value, sort: "opportunity", fresh_days: 30, risk_levels: ["none", "low"]}})).items; }
-      for (const n of picks) { const r = await api("/designs", {method: "POST", body: designBody("ad", n.id), timeout: 60000}); log(`Design brief for “${n.name}” sent to Image Studio (${r.briefs.length} variations)`); }
-      if (!picks.length) log("No eligible niche found. Nothing was generated.");
+      let items = (await api("/niches/search", {method: "POST", body: {job_id: job.id, limit: 20, sort: "opportunity", include_unknown: true}})).items, note = `${items.length} niches from this discovery run.`;
+      if (!items.length) { items = (await api("/niches/search", {method: "POST", body: {limit: 20, sort: "opportunity", fresh_days: 30}})).items; note = "This run verified no new niche; showing the strongest niches RAMO verified in the last 30 days."; }
+      log(note);
+      if ($("#adfull").checked) {
+        for (const n of items.filter(n => ["none", "low"].includes(n.risk_level)).slice(0, 3)) { await api("/designs", {method: "POST", body: {niche_id: n.id, count: 1}}); log(`Fully automatic: design requested for “${n.name}”`); }
+      } else showResults(items, note);
     } catch (e) { log("Error: " + e.message); }
     $("#adgo").disabled = false;
   };
-  designGallery($("#adg"));
 };
+
+/* ---------- user-guided design: description -> enhanced brief -> (edit) -> generate ---------- */
+async function uploadRefs(files) {
+  const ids = [];
+  for (const f of [...files].slice(0, 6)) {
+    const img = await createImageBitmap(f); const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL("image/jpeg", 0.88).split(",")[1];
+    ids.push((await api("/designs/reference", {method: "POST", body: {name: f.name.slice(0, 100), data}, timeout: 60000})).id);
+  }
+  return ids;
+}
+function guidedPanel(el, niches) {
+  const multi = niches.length > 1;
+  el.innerHTML = `<div class="card pad"><h3>Design Studio${multi ? ` — ${niches.length} selected niches` : ` — ${esc(niches[0].name)}`}</h3>
+    <p class="sub">Describe the artwork you want. RAMO combines your description with ${multi ? "each niche's" : "this niche's"} research, audience and trademark check, shows you the enhanced brief, and generates only when you press Generate. English, العربية, Français and Darija are understood.</p>
+    <label class="field">Design Description<textarea class="in" id="gdesc" dir="auto" rows="5" style="min-height:120px" placeholder='e.g. Dark streetwear design with giant white condensed typography, a detailed illustration interacting with the letters, red highlights, distressed effects and a small tagline. Quote exact text: "HOOKED FOR LIFE" "NO DAYS OFF"'></textarea></label>
+    ${multi ? `<label class="field" style="flex-direction:row;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="gper"> Different description for each niche</label><div id="gperbox"></div>` : ""}
+    <div class="grid g4" style="margin-top:10px;align-items:end">
+      <label class="field">Reference images (optional, up to 6)<input class="in" type="file" id="grefs" accept="image/*" multiple style="padding-top:8px"></label>
+      <label class="field">Creative freedom: <b id="gfv">0.4</b><input type="range" id="gfree" min="0" max="1" step="0.1" value="0.4"></label>
+      <label class="field">Designs per niche<select class="in" id="gcount"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
+      <label class="field">Strategy<select class="in" id="gstrat"><option value="auto">Auto</option><option value="hybrid">Hybrid (exact typography)</option><option value="ai">AI only</option></select></label></div>
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn pri" id="genh">${ic("spark")}Enhance description</button></div>
+    <div id="gout" style="margin-top:14px"></div></div>`;
+  $("#gfree", el).oninput = () => { $("#gfv", el).textContent = $("#gfree", el).value; };
+  if (multi) $("#gper", el).onchange = () => { $("#gperbox", el).innerHTML = $("#gper", el).checked ? niches.map(n => `<label class="field" style="margin-top:8px">${esc(n.name)}<textarea class="in" dir="auto" data-per="${esc(n.id)}" rows="2" placeholder="Description for this niche (empty = common description)"></textarea></label>`).join("") : ""; };
+  $("#genh", el).onclick = async () => {
+    const b = $("#genh", el); b.disabled = true; b.textContent = "Understanding your description…";
+    try {
+      const refs = $("#grefs", el).files.length ? await uploadRefs($("#grefs", el).files) : [];
+      const per = {}; $$("[data-per]", el).forEach(t => { if (t.value.trim()) per[t.dataset.per] = t.value.trim(); });
+      const r = await api("/designs/enhance", {method: "POST", timeout: 240000, body: {niche_ids: niches.map(n => n.id), description: $("#gdesc", el).value.trim(),
+        per_niche: per, freedom: +$("#gfree", el).value, reference_ids: refs}});
+      $("#gout", el).innerHTML = r.items.map((x, i) => `<div class="card pad" style="margin-bottom:12px" data-brief="${i}">
+        <div class="bar" style="justify-content:space-between"><h3>${esc(x.niche)}</h3><span class="pill">${esc(x.language || "")}</span></div>
+        ${x.original_description ? `<p class="note" dir="auto"><b>Your description:</b> ${esc(x.original_description)}</p>` : ""}
+        ${x.risk_warning ? `<div class="err" style="margin:6px 0">${esc(x.risk_warning)}</div>` : ""}
+        <label class="field">Enhanced design brief (editable)<textarea class="in" data-f="subject" rows="4">${esc(x.subject)}</textarea></label>
+        <div class="grid g3" style="margin-top:8px"><label class="field">Exact text<input class="in" dir="auto" data-f="text" value="${esc(x.text || "")}"></label>
+          <label class="field">Tagline<input class="in" dir="auto" data-f="tagline" value="${esc(x.tagline || "")}"></label>
+          <label class="field">Style<select class="in" data-f="style">${STYLES_D.filter(s => s[0]).map(s => `<option value="${s[0]}" ${s[0] === x.style ? "selected" : ""}>${esc(s[1])}</option>`).join("")}${STYLES_D.some(s => s[0] === x.style) ? "" : `<option selected value="${esc(x.style)}">${esc(label(x.style))}</option>`}</select></label>
+          <label class="field">Colours<input class="in" data-f="palette" value="${esc(x.palette || "")}"></label>
+          <label class="field">Background<select class="in" data-f="background"><option ${x.background === "black" ? "selected" : ""}>black</option><option ${x.background === "white" ? "selected" : ""}>white</option></select></label></div>
+        <div class="note" style="margin-top:8px">${(x.kept_requirements || []).length ? "<b>Kept from you:</b> " + esc(x.kept_requirements.join(" · ")) + "<br>" : ""}${(x.adaptations || []).length ? "<b>Added for the niche:</b> " + esc(x.adaptations.join(" · ")) : ""}${(x.reference_notes || []).length ? "<br><b>From your references:</b> " + esc(x.reference_notes.join(" | ")) : ""}</div>
+        <details style="margin-top:6px"><summary class="note">Preview final generation prompt</summary><pre class="note" style="white-space:pre-wrap">${esc(x.enhanced_prompt)}</pre></details></div>`).join("") +
+        `<div class="bar" style="justify-content:flex-end"><button class="btn pri" id="ggen">${ic("play")}Generate ${r.items.length * +$("#gcount", el).value} design(s)</button></div>`;
+      $("#ggen", el).onclick = async () => {
+        const g = $("#ggen", el); g.disabled = true;
+        const body = $$("[data-brief]", el).map(c => { const x = r.items[+c.dataset.brief], v = k => $(`[data-f="${k}"]`, c).value.trim();
+          return clean({niche_id: x.niche_id, subject: v("subject"), text: v("text") || null, tagline: v("tagline") || null, style: v("style"), palette: v("palette") || null,
+            background: v("background"), strategy: $("#gstrat", el).value, count: +$("#gcount", el).value, description: x.original_description || null}); });
+        try { const res = await api("/designs/custom", {method: "POST", body, timeout: 60000}); toast(`${res.submitted.length + res.queued_later} design(s) queued in Image Studio — you'll be notified`); g.textContent = "Queued ✔"; }
+        catch (e) { toast(e.message, true); g.disabled = false; }
+      };
+    } catch (e) { $("#gout", el).innerHTML = errBox(e); }
+    b.disabled = false; b.innerHTML = `${ic("spark")}Enhance description`;
+  };
+}
 
 /* ---------- notification centre (bell + sound) ---------- */
 const NOTE = {items: LS.get("notes", []), seen: LS.get("notesSeen", 0), since: LS.get("notesSince", Date.now() / 1000 - 86400)};
