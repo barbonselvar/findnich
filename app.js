@@ -413,6 +413,7 @@ function lightbox(n, items, i) {
 
 /* ---------- pages ---------- */
 const PAGES = {
+  about: v => infoPage(v, "about"), privacy: v => infoPage(v, "privacy"), terms: v => infoPage(v, "terms"), contact: v => infoPage(v, "contact"),
   apis: v => apiManager(v),
   async dashboard(v) {
     v.innerHTML = header("Research", "Dashboard", "Live state of your local RAMO Market research engine.", `<a class="btn pri" href="#keyword">${ic("key")}${t("Start research")}</a><a class="btn" href="#discovery">${ic("radar")}Discover</a>`) +
@@ -621,7 +622,7 @@ function publicGate(v, page) {
     <div class="ei">${ic("plug")}</div><b>This research tool runs on your own RAMO engine</b>
     <p>FindNich's research — keyword research, discovery, galleries, trademark checks and the 2.9M-record databases — is performed by RAMO Market Lab 1 on the owner's computer. This public GitHub Pages copy has no backend, so nothing here is simulated and no data is shown.</p>
     <p><b>On the RAMO computer:</b> open <code>Start FindNich.cmd</code> and use <code>http://127.0.0.1:5174</code> — the full application with live data.</p>
-    <p class="bar"><a class="btn pri" href="about/">${ic("ext")}About FindNich</a><a class="btn" href="about/#privacy">Privacy</a><a class="btn" href="about/#terms">Terms</a><a class="btn" href="#connection">${ic("plug")}Connection details</a></p></div></div>`;
+    <p class="bar"><a class="btn pri" href="#about">About FindNich</a><a class="btn" href="#privacy">Privacy</a><a class="btn" href="#terms">Terms</a><a class="btn" href="#connection">${ic("plug")}Connection details</a></p></div></div>`;
 }
 
 
@@ -698,6 +699,25 @@ function tmMatrix(cov) {
   return `<div class="card tw" style="margin-top:16px"><div class="pad"><h3>Trademark jurisdiction coverage</h3><p class="sub">Every registry investigated so far, with its real access status. Coverage is not worldwide yet.</p></div><table class="t"><thead><tr><th>Jurisdiction</th><th>Official source</th><th>Status</th><th class="num">Records imported</th><th>Limitation / next step</th></tr></thead><tbody>${TM_REGISTRIES.map(r => `<tr><td><b>${esc(r[1])}</b> <span class="note">${esc(r[0])}</span></td><td>${esc(r[2])}</td><td><span class="pill ${TM_STATUS[r[3]][1]}">${TM_STATUS[r[3]][0]}</span></td><td class="num">${nf(recs[r[0]] || 0)}</td><td class="note">${esc(r[4])}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
+
+const INFO = {
+  about: ["About FindNich", `<p>FindNich is an independent niche research application for print-on-demand sellers, Amazon KDP publishers and digital-product creators. Research is performed by <b>RAMO Market Lab 1</b>, a research engine running on the owner's own computer, which collects public, dated evidence, scores niches with documented methods and checks them against official trademark records.</p>
+    <h3>How it works</h3><p>FindNich (this website) → secure, authenticated connection → RAMO Market Lab 1 → public APIs, feeds, Agent Reach social research and marketplace APIs → evidence, scoring and risk databases → results here. The engine, AI models, databases and API credentials stay on the owner's computer.</p>
+    <h3>Evidence rules</h3><ul><li>Every result keeps its source URL and collection date.</li><li>No sales, revenue or search volumes are invented; unknown values stay unknown.</li><li>A verified niche needs dated product listings plus independent confirmation.</li><li>No trademark match does not mean a phrase is legally safe.</li></ul>
+    <h3>Marketplaces</h3><p>FindNich uses official marketplace APIs, such as the Etsy Open API, only to read public listing information (titles, tags, prices, listing dates, images) for aggregate research. It does not buy, sell, list or modify anything and does not access buyer data. FindNich is not affiliated with, endorsed by or sponsored by Etsy, Amazon or any other marketplace.</p>
+    <p>Status: under active development; not a commercial service; no paid plans.</p>`],
+  privacy: ["Privacy Policy", `<p><em>Last updated: 29 November 2026</em></p><h3>This website</h3><p>This website is hosted on GitHub Pages. It has no accounts, cookies, analytics or advertising and collects no personal data. Your language, theme and connection settings are stored only in your own browser (localStorage). GitHub may process technical data such as IP addresses under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub Privacy Statement</a>.</p>
+    <h3>The research engine</h3><p>Research data, databases and API credentials remain on the owner's computer. When the website is connected to that engine, requests travel over an encrypted, authenticated connection and are not shared with third parties.</p>
+    <h3>Marketplace data</h3><p>When marketplace APIs (such as the Etsy Open API) are used, FindNich reads only public listing and shop information needed for aggregate market research. It does not request, store or process buyers' personal data, does not contact users, and does not sell or share data. Cached API data is refreshed or removed in line with the provider's terms.</p>
+    <h3>Contact</h3><p><a href="https://github.com/barbonselvar/findnich/issues" target="_blank" rel="noopener">GitHub issues</a></p>`],
+  terms: ["Terms of Use", `<p><em>Last updated: 29 November 2026</em></p><p>FindNich is provided “as is”, for informational and research purposes, without warranties of any kind.</p>
+    <h3>No legal or financial advice</h3><p>Trademark and risk indicators are research aids based on available records. They are not legal advice and do not establish that a phrase or design is free to use. Opportunity and trend indicators are not predictions or guarantees of sales or profit.</p>
+    <h3>Third-party content</h3><p>Product titles, images and trademarks from third-party sources remain the property of their owners and are shown for research and attribution only.</p>
+    <h3>Marketplaces</h3><p>FindNich is not affiliated with, endorsed by or sponsored by Etsy, Amazon, Redbubble or any other marketplace. “Etsy” is a trademark of Etsy, Inc. Marketplace APIs are used under their respective terms.</p>`],
+  contact: ["Contact", `<p>Questions, feedback, privacy or data requests: please use the project's public issue tracker.</p><p><a class="btn pri" href="https://github.com/barbonselvar/findnich/issues" target="_blank" rel="noopener">Open a GitHub issue</a></p>`],
+};
+function infoPage(v, id) { v.innerHTML = header("FindNich", INFO[id][0]) + `<div class="card pad" style="max-width:860px;line-height:1.7">${INFO[id][1]}</div>`; }
+
 /* ---------- shell: sidebar, router, theme, language, search ---------- */
 function buildNav() {
   const shut = LS.get("shut", []), cur = (location.hash || "#dashboard").slice(1);
@@ -710,7 +730,7 @@ function route() {
   $$("#nav a.nl").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
   document.title = `${t(TITLES[page] || "Dashboard")} · FindNich`;
   autoCollect.budget = 6; const v = $("#view"); v.innerHTML = `<div class="page"></div>`;
-  if (isPublic && !apiBase() && !["settings", "connection"].includes(page)) { publicGate(v.firstChild, page); window.scrollTo(0, 0); return; }
+  if (isPublic && !apiBase() && !["settings", "connection", "about", "privacy", "terms", "contact"].includes(page)) { publicGate(v.firstChild, page); window.scrollTo(0, 0); return; }
   PAGES[page](v.firstChild);
   window.scrollTo(0, 0);
 }
