@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FindNich — Evidence-based niche research for print-on-demand and KDP</title>
+<meta name="description" content="FindNich is a niche research application for print-on-demand, Amazon KDP and digital products, powered by the local RAMO Market research engine. Evidence first, no invented statistics.">
+<meta property="og:title" content="FindNich — Evidence-based niche research">
+<meta property="og:description" content="Keyword research, automatic niche discovery, trademark risk checks and a global event calendar — powered by a local research engine.">
+<meta property="og:type" content="website">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+</head>
+<body>
+<a href="#main" class="sr" style="position:absolute;left:-9999px">Skip to content</a>
+<header><div class="wrap bar">
+  <a class="brand" href="#home"><img src="logo.svg" alt="">FindNich</a>
+  <nav class="main" id="nav" aria-label="Main">
+    <a href="#home" data-i18n="nav.home">Home</a>
+    <a href="#features" data-i18n="nav.features">Features</a>
+    <a href="#app" data-i18n="nav.app">Research app</a>
+    <a href="#events" data-i18n="nav.events">Event calendar</a>
+    <a href="#how" data-i18n="nav.how">How it works</a>
+    <a href="#about" data-i18n="nav.about">About</a>
+    <a href="#contact" data-i18n="nav.contact">Contact</a>
+  </nav>
+  <div class="tools">
+    <button id="lang" aria-label="Switch language">العربية</button>
+    <button id="theme" aria-label="Toggle dark mode">◐</button>
+    <button id="menu" aria-label="Menu" aria-expanded="false">☰</button>
+  </div>
+</div></header>
+
+<main id="main" class="wrap">
+
+<div class="page" id="p-home">
+  <div class="hero">
+    <span class="eyebrow" data-i18n="hero.eyebrow">Niche intelligence · evidence first</span>
+    <h1 data-i18n-html="hero.title">Find <span>real niches</span> before everyone else does</h1>
+    <p class="lead" data-i18n="hero.lead">FindNich helps print-on-demand sellers, KDP publishers and digital creators discover niches, check trademark risk and plan around global events — using dated, attributed evidence instead of invented numbers.</p>
+    <div class="cta"><a class="btn primary" href="#features" data-i18n="hero.cta1">Explore features</a><a class="btn" href="#how" data-i18n="hero.cta2">How FindNich works</a></div>
+  </div>
+  <section>
+    <div class="grid" id="pillars"></div>
+  </section>
+  <section>
+    <h2 data-i18n="home.status">Current status</h2>
+    <p class="note" data-i18n="home.statusText">FindNich is currently a research application that runs with RAMO Market, a research engine installed on the developer's own computer. This public website presents the product and its interface; live research, databases and API connections run only in the local installation. Features marked “Planned” are not available yet.</p>
+  </section>
+</div>
+
+<div class="page" id="p-features">
+  <section>
+    <h2 data-i18n="features.title">Features</h2>
+    <p class="sub" data-i18n="features.sub">Every feature is labelled honestly: Available locally, In public site, or Planned.</p>
+    <div class="grid" id="featureGrid"></div>
+  </section>
+</div>
+
+<div class="page" id="p-app">
+  <section>
+    <h2 data-i18n="app.title">Research workspace</h2>
+    <p class="sub" data-i18n="app.sub">This is the FindNich interface. On the public website it is not connected to any research engine, so it shows empty states rather than sample data.</p>
+    <div class="preview">
+      <aside>
+        <b data-i18n="app.research">Research</b>
+        <span class="on" data-i18n="app.dashboard">Dashboard</span><span data-i18n="app.keyword">Keyword Explorer</span><span data-i18n="app.discovery">Automatic Discovery</span><span data-i18n="app.trending">Trending & Emerging</span><span data-i18n="app.seasonal">Seasonal & Evergreen</span>
+        <b data-i18n="app.analyze">Analyze</b>
+        <span data-i18n="app.products">Product Research</span><span data-i18n="app.competitors">Competitors</span><span data-i18n="app.compare">Niche Comparison</span><span data-i18n="app.risk">Trademark & Risk</span>
+        <b data-i18n="app.data">Data</b>
+        <span data-i18n="app.events">Event Calendar</span><span data-i18n="app.databases">Databases</span><span data-i18n="app.exports">Reports & Exports</span>
+      </aside>
+      <div class="pmain">
+        <div class="search"><input disabled aria-label="Keyword" placeholder="dog love, nurse, fishing…" data-i18n-ph="app.ph"><select disabled aria-label="Product"><option>T-shirt</option></select><button disabled data-i18n="app.go">Research</button></div>
+        <div class="kpis">
+          <div class="kpi"><small data-i18n="app.k1">Stored niches</small><div>—</div></div>
+          <div class="kpi"><small data-i18n="app.k2">New this week</small><div>—</div></div>
+          <div class="kpi"><small data-i18n="app.k3">Upcoming events</small><div id="kEvents">—</div></div>
+          <div class="kpi"><small data-i18n="app.k4">Sources online</small><div>—</div></div>
+        </div>
+        <div class="empty"><strong data-i18n="app.emptyT">Research engine not connected</strong><span data-i18n="app.emptyD">Live keyword research, discovery, galleries and risk checks run in the local FindNich installation powered by RAMO Market. Nothing here is simulated.</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="page" id="p-events">
+  <section>
+    <h2 data-i18n="events.title">Global event calendar</h2>
+    <p class="sub" data-i18n="events.sub">Upcoming commercial, religious, international and community events with preparation deadlines. Islamic dates are calculated estimates; official dates depend on moon sighting by national authorities.</p>
+    <div class="card" style="margin-bottom:18px"><b data-i18n="events.chart">Events per month (next 12 months)</b><div class="chart" id="chart"></div><div style="height:24px"></div></div>
+    <div class="filters">
+      <select id="fCat" aria-label="Category"><option value="" data-i18n="events.allCat">All categories</option></select>
+      <select id="fCountry" aria-label="Country"><option value="" data-i18n="events.allCountry">All regions</option></select>
+      <select id="fProduct" aria-label="Product lead time"><option value="pod">T-shirt / POD lead time</option><option value="kdp">KDP lead time</option></select>
+    </div>
+    <div class="list" id="evList" aria-live="polite"><div class="empty" data-i18n="events.loading">Loading calendar…</div></div>
+    <p style="color:var(--muted);font-size:13px;margin-top:12px" id="evNote"></p>
+  </section>
+</div>
+
+<div class="page" id="p-how">
+  <section class="prose">
+    <h2 data-i18n="how.title">How FindNich works</h2>
+    <p data-i18n="how.p1">FindNich is the interface. Research is performed by RAMO Market Lab 1, a local research engine. The engine collects public, dated evidence, scores niches with documented methods and checks them against risk databases.</p>
+    <div class="flow"><div>FindNich</div><i>→</i><div>RAMO Market Lab 1</div><i>→</i><div>Agent Reach · public APIs · feeds</div><i>→</i><div>Evidence & scoring</div><i>→</i><div>Risk & event databases</div></div>
+    <h3 data-i18n="how.h2">Local by design</h3>
+    <p data-i18n="how.p2">The research engine, AI models, databases, credentials and private research data stay on the owner's computer. This public site is static: it never connects to that computer and collects no personal data.</p>
+    <h3 data-i18n="how.h3">Evidence rules</h3>
+    <ul>
+      <li>Every result keeps its source URL, collection date and, when available, publication date.</li>
+      <li>No sales, revenue or search volumes are invented. Unknown values stay unknown.</li>
+      <li>A verified niche needs dated product listings plus independent confirmation; weaker signals are shown as unverified candidates.</li>
+      <li>“First seen by FindNich” is never presented as the date a trend emerged.</li>
+      <li>No trademark match does not mean a phrase is legally safe.</li>
+    </ul>
+    <h3 data-i18n="how.h4">Data sources</h3>
+    <p>Public APIs and feeds (for example Open Library, Apple Books, Datamuse, Hacker News, Openverse), Agent Reach public channels (Reddit, YouTube, public Facebook pages, Bilibili, V2EX, LinkedIn job listings, GitHub, web search), IP Australia trademark data (CC BY 4.0), Nager.Date and GOV.UK holiday data. Marketplace APIs such as Etsy's are planned and will be used only under their terms with a registered key. FindNich is not affiliated with, endorsed by or sponsored by Etsy, Amazon or any other marketplace.</p>
+  </section>
+</div>
+
+<div class="page" id="p-about">
+  <section class="prose">
+    <h2 data-i18n="about.title">About FindNich</h2>
+    <p>FindNich is an independent research project by the developer of RAMO, a local-first AI workstation. It is built for small creators who sell on print-on-demand platforms, publish low- and medium-content books, or make digital products, and who want research grounded in real, attributable evidence.</p>
+    <p>FindNich is under active development. It is not a commercial service today, has no paid plans and does not sell data. The public website describes the product; research runs in the owner's local installation.</p>
+    <h3>Planned marketplace integrations</h3>
+    <p>FindNich intends to use official marketplace APIs, such as the Etsy Open API, to read public listing information (titles, tags, prices, listing dates) for niche and competition analysis. It will not buy, sell, list or modify anything on a marketplace, will not access buyer data, and will respect each API's rate limits and terms.</p>
+  </section>
+</div>
+
+<div class="page" id="p-contact">
+  <section class="prose">
+    <h2 data-i18n="contact.title">Contact</h2>
+    <p data-i18n="contact.p">Questions, feedback or requests about FindNich, including privacy or data requests, can be sent through the project's public GitHub issue tracker.</p>
+    <p><a class="btn primary" href="https://github.com/barbonselvar/findnich/issues" rel="noopener" data-i18n="contact.btn">Open a GitHub issue</a></p>
+    <p style="font-size:14px">Repository: <a href="https://github.com/barbonselvar/findnich" rel="noopener">github.com/barbonselvar/findnich</a></p>
+  </section>
+</div>
+
+<div class="page" id="p-privacy">
+  <section class="prose">
+    <h2>Privacy Policy</h2>
+    <p><em>Last updated: 29 November 2026</em></p>
+    <h3>This website</h3>
+    <p>This website is a static site hosted on GitHub Pages. It has no accounts, forms, cookies, analytics or advertising, and does not collect personal data. Your language and theme choice is stored only in your own browser (localStorage). GitHub, as the host, may process technical data such as IP addresses in server logs under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>
+    <h3>The FindNich application</h3>
+    <p>The FindNich research application runs locally on its owner's computer. Research data, databases and API credentials remain on that computer and are not shared with third parties.</p>
+    <h3>Marketplace data</h3>
+    <p>When marketplace APIs (such as the Etsy Open API) are used, FindNich reads only public listing and shop information needed for aggregate market research. It does not request, store or process buyers' personal data, does not contact users, and does not sell or share data. Cached API data is refreshed or removed in line with the provider's terms.</p>
+    <h3>Contact</h3>
+    <p>Privacy questions: <a href="#contact">Contact page</a>.</p>
+  </section>
+</div>
+
+<div class="page" id="p-terms">
+  <section class="prose">
+    <h2>Terms of Use</h2>
+    <p><em>Last updated: 29 November 2026</em></p>
+    <p>FindNich and this website are provided “as is”, for informational and research purposes, without warranties of any kind.</p>
+    <h3>No legal or financial advice</h3>
+    <p>Trademark and risk indicators are research aids based on available records. They are not legal advice and do not establish that a phrase or design is free to use. Opportunity and trend indicators are not predictions or guarantees of sales or profit.</p>
+    <h3>Third-party content</h3>
+    <p>Product titles, images, trademarks and other content from third-party sources remain the property of their owners. FindNich shows them for research and attribution only and grants no right to reuse them.</p>
+    <h3>Marketplaces</h3>
+    <p>FindNich is not affiliated with, endorsed by or sponsored by Etsy, Amazon, Redbubble or any other marketplace. “Etsy” is a trademark of Etsy, Inc. Use of marketplace APIs follows the respective provider's terms.</p>
+    <h3>Changes</h3>
+    <p>These terms may be updated as the project develops; the date above shows the latest version.</p>
+  </section>
+</div>
+
+</main>
+<footer><div class="wrap">
+  <div>© 2026 FindNich · <span data-i18n="foot.note">Independent project, not affiliated with any marketplace.</span></div>
+  <nav aria-label="Footer"><a href="#about" data-i18n="nav.about">About</a><a href="#contact" data-i18n="nav.contact">Contact</a><a href="#privacy" data-i18n="foot.privacy">Privacy</a><a href="#terms" data-i18n="foot.terms">Terms</a></nav>
+</div></footer>
+<script src="app.js"></script>
+</body>
+</html>
