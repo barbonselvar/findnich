@@ -66,9 +66,16 @@ const isPublic = /github\.io$/.test(location.hostname);
 const apiBase = () => (LS.get("apiBase", "") || "").replace(/\/$/, "");
 const conn = {state: "wait", detail: "", jobs: 0, last: 0, fails: 0};
 let skew = 0; const now = () => new Date(Date.now() + skew), nowMs = () => Date.now() + skew;
-const imgUrl = (nid, iid) => `${apiBase()}/api/market/niches/${nid}/gallery/${iid}${apiBase() && LS.get("accessKey", "") ? "?k=" + encodeURIComponent(LS.get("accessKey", "")) : ""}`;
+const imgUrl = (nid, iid, w = 0) => { const q = new URLSearchParams(); if (w) q.set("w", w); if (apiBase() && LS.get("accessKey", "")) q.set("k", LS.get("accessKey", "")); const s = q.toString(); return `${apiBase()}/api/market/niches/${nid}/gallery/${iid}${s ? "?" + s : ""}`; };
 class ApiError extends Error { constructor(m, s) { super(m); this.status = s; } }
+const getCache = new Map();
 async function api(path, opt = {}) {
+  const cacheable = (!opt.method || opt.method === "GET") && opt.ttl;
+  if (cacheable) { const c = getCache.get(path); if (c && (c.p || Date.now() - c.t < opt.ttl)) return c.p || c.v; }
+  if (cacheable) { const p = apiRaw(path, opt).then(v => { getCache.set(path, {t: Date.now(), v}); return v; }, e => { getCache.delete(path); throw e; }); getCache.set(path, {p}); return p; }
+  return apiRaw(path, opt);
+}
+async function apiRaw(path, opt = {}) {
   if (isPublic && !apiBase()) throw new ApiError("This public site is not connected to a RAMO engine. Use the local FindNich app (Start FindNich.cmd) or set a RAMO address in Settings.", 0);
   const init = {method: opt.method || "GET", headers: {"Content-Type": "application/json", "X-FindNich": "1"}};
   if (apiBase()) { if (LS.get("accessKey", "")) init.headers["X-FindNich-Key"] = LS.get("accessKey", ""); if (LS.get("adminKey", "")) init.headers["X-FindNich-Admin"] = LS.get("adminKey", ""); }
@@ -164,27 +171,27 @@ function nicheCard(n) {
       <div class="note">${n.competitor_count ? nf(n.competitor_count) + " observed listings · " : ""}${n.source_count ? n.source_count + " sources · " : ""}updated ${ago(n.updated_at)}</div></div>
     <div class="nfoot"><button class="btn sm" data-fav="${esc(n.id)}" title="Favorite">${ic("star")}</button><button class="btn sm" data-cmp="${esc(n.id)}" title="Add to comparison">${ic("cols")}</button></div></article>`;
 }
-let thumbObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }), {rootMargin: "200px"});
-async function loadThumb(el) {
-  const id = el.dataset.thumb;
-  try {
-    let g = thumbs.get(id);
-    if (!g) { g = await api(`/niches/${id}/gallery?cached_only=true`); thumbs.set(id, g); }
-    const it = (g.items || []).find(i => i.kind !== "inspiration") || (g.items || [])[0];
-    if (it) { const im = new Image(); im.alt = it.title || it.alt || ""; im.loading = "lazy"; im.onload = () => { el.querySelector(".init")?.remove(); el.prepend(im); }; im.src = imgUrl(id, it.id); }
-    else if (autoCollect.budget-- > 0) queueCollect(el, id);
-    else el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} open to collect images</span>`);
-  } catch {}
+let thumbObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { thumbObs.unobserve(e.target); thumbQueue.push(e.target); pumpThumbs(); } }), {rootMargin: "300px"});
+const thumbQueue = []; let thumbActive = 0;
+function pumpThumbs() { while (thumbActive < 4 && thumbQueue.length) { const el = thumbQueue.shift(); if (!document.body.contains(el)) continue; thumbActive++; loadThumb(el).finally(() => { thumbActive--; pumpThumbs(); }); } }
+function showThumb(el, id, it) {
+  if (el.querySelector("img")) return;
+  const im = new Image(); im.alt = it.title || it.alt || ""; im.decoding = "async";
+  im.onload = () => { el.querySelector(".init")?.remove(); el.querySelector(".noimg")?.remove(); el.classList.remove("loading"); el.prepend(im); };
+  im.src = imgUrl(id, it.id, 360);
 }
-const autoCollect = {budget: 6, chain: Promise.resolve()};
-function queueCollect(el, id) {
-  el.classList.add("loading"); el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} collecting real images…</span>`);
-  autoCollect.chain = autoCollect.chain.then(async () => {
-    if (!document.body.contains(el)) return;
-    try { const g = await api(`/niches/${id}/gallery`, {timeout: 120000}); thumbs.set(id, g); el.classList.remove("loading"); el.querySelector(".noimg")?.remove();
-      if ((g.items || []).length) loadThumb(el); else el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} no verified image found</span>`);
-    } catch { el.classList.remove("loading"); }
-  });
+async function loadThumb(el) {
+  const id = el.dataset.thumb, started = Date.now();
+  const note = t => { let n = el.querySelector(".noimg"); if (!n) { el.insertAdjacentHTML("beforeend", `<span class="noimg"></span>`); n = el.querySelector(".noimg"); } n.innerHTML = `${ic("img")} ${esc(t)}`; };
+  while (document.body.contains(el)) {
+    let g; try { g = await api(`/niches/${id}/gallery?progressive=true`); } catch { note("images unavailable"); return; }
+    const items = g.items || [], it = items.find(i => i.kind === "product_example") || items[0];
+    if (it) { showThumb(el, id, it); if (!g.collecting || it.kind === "product_example") return; }
+    if (!g.collecting) { if (!it) note("no verified image found"); return; }
+    if (!it) { el.classList.add("loading"); note("collecting real images…"); }
+    if (Date.now() - started > 240000) return;
+    await new Promise(r => setTimeout(r, 4000));
+  }
 }
 function bindCards(root) { $$("[data-thumb]", root).forEach(el => thumbObs.observe(el)); }
 document.addEventListener("click", async e => {
@@ -306,6 +313,7 @@ async function watchJob(id, quiet = false) {
 }
 async function showJobResults(id, j) {
   const el = $("#jobres"); if (!el) return;
+  const sig = JSON.stringify([j.status, j.counters?.discovered, j.counters?.candidates, j.counters?.analyzed]); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
   try {
     const [n, r] = await Promise.all([api("/niches/search", {method: "POST", body: {job_id: id, include_unknown: true, limit: 60, sort: "opportunity"}}), api(`/jobs/${id}/results`)]);
     const cands = (r.results || []).filter(x => x.state === "candidate");
@@ -348,18 +356,31 @@ const TABS = {
      <div class="card pad" style="margin-top:16px"><h3>Assessment</h3><p>${esc(n.assessment?.explanation || n.description || "No narrative assessment stored.")}</p>
       ${(n.dataset_events || n.events || []).length ? `<h3 style="margin-top:12px">Related events</h3><div class="meta">${(n.dataset_events || n.events).slice(0, 8).map(e => `<span class="pill b">${esc(e.event_name || e.name)} ${esc(e.start_date || e.event_date || "")}</span>`).join("")}</div>` : ""}</div>`;
   },
-  async Gallery(n, el) {
-    el.innerHTML = `<p class="note">Collecting verified images from reviewed sources (can take up to a minute the first time)…</p><div class="gal">${Array.from({length: 10}, () => `<div class="card"><div class="sk" style="aspect-ratio:1"></div></div>`).join("")}</div>`;
-    try {
-      const g = await api(`/niches/${n.id}/gallery`, {timeout: 120000}); const items = g.items || [];
-      const kinds = [...new Set(items.map(i => i.kind || "product_example"))];
-      el.innerHTML = `<div class="bar" style="justify-content:space-between;margin-bottom:12px"><p class="note" style="margin:0"><b>${items.length}</b> of 10 real images verified. ${items.length < 10 ? "Fewer than ten valid, relevant images were available from permitted sources — no filler is added." : ""}</p>
-        <div class="bar"><div class="chips">${["all", ...kinds].map(k => `<button class="chip ${k === "all" ? "on" : ""}" data-gk="${k}">${esc(label(k))}</button>`).join("")}</div><button class="btn sm" id="gref">${ic("refresh")}Re-collect</button></div></div>
-        ${items.length ? gallerySections(n, items) : ""}${false ? `<div class="gal">${items.map((i, x) => `<div class="card gi" data-gi="${x}" data-kind="${esc(i.kind || "product_example")}"><div class="im"><img loading="lazy" src="${imgUrl(n.id, i.id)}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b><span class="pill ${i.kind === "inspiration" ? "" : "g"}">${esc(label(i.kind || "product_example"))}</span> <span class="note">${esc(i.source_name || "")}</span></div></div>`).join("")}</div>` : empty("No verified images yet", "No permitted source returned a relevant, valid image for this niche. " + (g.errors || []).slice(0, 2).join(" · "), "img")}`;
-      $$("[data-gk]", el).forEach(b => b.onclick = () => { $$("[data-gk]", el).forEach(x => x.classList.remove("on")); b.classList.add("on"); $$("[data-gi]", el).forEach(g => g.style.display = b.dataset.gk === "all" || g.dataset.kind === b.dataset.gk ? "" : "none"); });
-      $$("[data-gi]", el).forEach(g => { g.onclick = () => lightbox(n, items, +g.dataset.gi); g.querySelector("img").addEventListener("error", () => { g.hidden = true; }); });
-      $("#gref").onclick = async () => { el.innerHTML = `<div class="sk" style="height:300px"></div>`; await api(`/niches/${n.id}/gallery?refresh=true`, {timeout: 150000}).catch(e => toast(e.message, true)); TABS.Gallery(n, el); };
-    } catch (e) { el.innerHTML = errBox(e); }
+  async Gallery(n, el, refresh = false) {
+    el.innerHTML = `<div class="bar" style="justify-content:space-between;margin-bottom:12px"><p class="note" id="gstat" style="margin:0">Connecting to the image collector…</p><button class="btn sm" id="gref">${ic("refresh")}Re-collect</button></div>
+      <h3 style="margin:6px 0 10px">Actual products and designs <span class="pill y" id="gpc">0/10</span></h3><div class="gal" id="gprod"></div><div id="gpe"></div>
+      <h3 style="margin:22px 0 10px">Visual inspiration <span class="pill" id="gic">0</span></h3><p class="note">Openly licensed photos related to the theme. Not product examples and not counted as competition.</p><div class="gal" id="ginsp"></div>`;
+    const shown = new Map(), all = [];
+    const card = i => `<div class="card gi" data-gid="${esc(i.id)}"><div class="im"><img decoding="async" src="${imgUrl(n.id, i.id, 360)}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b>${i.price != null ? `<span class="pill g">${nf(i.price, 2)} ${esc(i.currency || "")}</span> ` : ""}<span class="note">${esc(i.marketplace || i.source_name || "")}</span>${i.source_url ? ` · <a href="${esc(i.source_url)}" target="_blank" rel="noopener">view</a>` : ""}</div></div>`;
+    const add = i => {
+      if (shown.has(i.id)) return; shown.set(i.id, i); all.push(i);
+      const box = $(i.kind === "product_example" ? "#gprod" : "#ginsp", el); if (!box) return;
+      box.insertAdjacentHTML("beforeend", card(i)); const c = box.lastElementChild;
+      c.onclick = () => lightbox(n, all, all.indexOf(i));
+      c.querySelector("img").addEventListener("error", () => { c.querySelector(".im").innerHTML = `<button class="btn sm" style="margin:40% auto;display:flex">${ic("refresh")}Retry image</button>`; c.querySelector(".im button").onclick = ev => { ev.stopPropagation(); c.querySelector(".im").innerHTML = `<img src="${imgUrl(n.id, i.id, 360)}&r=${Date.now()}" alt="">`; }; });
+    };
+    $("#gref", el).onclick = () => TABS.Gallery(n, el, true);
+    let first = true, t0 = Date.now();
+    while ($("#gstat", el)) {
+      let g; try { g = await api(`/niches/${n.id}/gallery?progressive=true${refresh && first ? "&refresh=true" : ""}`); } catch (e) { $("#gstat", el).textContent = e.message; return; }
+      first = false; (g.items || []).forEach(add);
+      const prod = all.filter(i => i.kind === "product_example").length;
+      $("#gpc", el).textContent = `${prod}/10`; $("#gpc", el).className = "pill " + (prod >= 10 ? "g" : "y"); $("#gic", el).textContent = all.length - prod;
+      if (g.collecting) { $("#gstat", el).innerHTML = `<span class="dot" style="display:inline-block;background:var(--info);animation:pulse 1s infinite"></span> RAMO is searching marketplaces and image sources… <b>${all.length}</b> verified so far (${Math.round((Date.now() - t0) / 1000)} s). Images appear as soon as each passes validation.`; await new Promise(r => setTimeout(r, 2000)); continue; }
+      $("#gstat", el).innerHTML = `<b>${all.length}</b> verified images (${prod} product examples). ${prod < 10 ? "Fewer than ten product examples were available from permitted sources — no filler is added." : ""}${(g.errors || []).length ? ` <span class="note">Source notes: ${esc(g.errors.slice(0, 2).join(" · "))}</span>` : ""}`;
+      if (!prod) $("#gpe", el).innerHTML = empty("No product examples yet", "Permitted marketplace pages returned no matching listing for this niche. Etsy listings will be added once your Etsy app is approved.", "box");
+      return;
+    }
   },
   async References(n, el) {
     el.innerHTML = skel(2, 80);
@@ -423,9 +444,9 @@ const PAGES = {
       <div class="grid g2" style="margin-top:16px"><div class="card pad"><div class="bar" style="justify-content:space-between"><h3>Top opportunities</h3><a href="#opportunity">See all</a></div><div id="top"></div></div><div class="card pad"><div class="bar" style="justify-content:space-between"><h3>${t("Upcoming events")}</h3><a href="#calendar">Calendar</a></div><div id="ev"></div></div></div>
       <div class="grid g2" style="margin-top:16px"><div class="card pad"><h3>Early trends</h3><div id="tr"></div></div><div class="card pad"><div class="bar" style="justify-content:space-between"><h3>${t("Research jobs")}</h3><a href="#history">History</a></div><div id="jobs"></div></div></div>`;
     try {
-      const [o, all, up, tr] = await Promise.all([api("/overview"), api("/niches/search", {method: "POST", body: {limit: 500, include_unknown: true, sort: "first_seen"}}), api("/seasonal/upcoming").catch(() => ({upcoming: []})), api("/trends").catch(() => ({}))]);
-      const s = o.stats || {}, items = all.items || [], srcOk = (await api("/sources").catch(() => ({sources: []}))).sources.filter(x => x.status === "ok").length;
-      const db = await api("/intelligence/stats", {timeout: 30000}).catch(() => null);
+      const [o, all, up, tr] = await Promise.all([api("/overview"), api("/niches/search", {method: "POST", body: {limit: 500, include_unknown: true, sort: "first_seen"}}), api("/seasonal/upcoming", {ttl: 300000}).catch(() => ({upcoming: []})), api("/trends", {ttl: 120000}).catch(() => ({}))]);
+      const s = o.stats || {}, items = all.items || [], srcOk = (await api("/sources", {ttl: 60000}).catch(() => ({sources: []}))).sources.filter(x => x.status === "ok").length;
+      const db = await api("/intelligence/stats", {timeout: 30000, ttl: 120000}).catch(() => null);
       const k = [["Stored niches", s.total, "explore", "all research records"], ["Verified niches", s.analyzed, "shield", "with analyzed evidence"], ["Early trends", s.early_trends, "spark", "emerging signals"], ["High-risk niches", s.high_risk, "alert", "need review"],
         ["Observed listings", s.competitors, "box", "competitor listings"], ["Evidence items", s.observations, "list", "stored observations"], ["Database records", db ? Object.values(db.counts).reduce((a, b) => a + b, 0) : null, "db", db ? "restrictions, risks, events" : "statistics unavailable"], ["Active sources", srcOk, "source", "healthy research sources"]];
       $("#kpis").innerHTML = k.map(x => `<div class="card kpi"><div class="lbl">${ic(x[2])}${t(x[0])}</div><div class="val">${nf(x[1])}</div><div class="hint">${esc(x[3])}</div></div>`).join("");
@@ -745,7 +766,7 @@ function route() {
   clearTimeout(jobTimer); closeDrawer(); $("#app").classList.remove("mopen");
   $$("#nav a.nl").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
   document.title = `${t(TITLES[page] || "Dashboard")} · FindNich`;
-  autoCollect.budget = 6; const v = $("#view"); v.innerHTML = `<div class="page"></div>`;
+  const v = $("#view"); v.innerHTML = `<div class="page"></div>`;
   if (isPublic && !apiBase() && !["settings", "connection", "about", "privacy", "terms", "contact"].includes(page)) { publicGate(v.firstChild, page); bindGate(); window.scrollTo(0, 0); return; }
   PAGES[page](v.firstChild);
   window.scrollTo(0, 0);
