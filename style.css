@@ -70,5 +70,5 @@ footer .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between}
  #menu{display:inline-block}nav.main{display:none;position:absolute;top:64px;inset-inline:0;flex-direction:column;background:var(--surface);border-bottom:1px solid var(--line);padding:10px;margin:0}
  nav.main.open{display:flex}.preview{grid-template-columns:1fr}.preview aside{display:none}.kpis{grid-template-columns:repeat(2,1fr)}
  .ev{grid-template-columns:70px 1fr}.ev .days{grid-column:2}.hero{padding:56px 0 36px}}
-.skip{position:absolute;left:-9999px;top:8px;z-index:50;background:var(--surface);padding:8px 12px;border-radius:8px}.skip:focus{left:12px}
+.skip{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.skip:focus{width:auto;height:auto;clip-path:none;top:8px;inset-inline-start:12px;z-index:50;background:var(--surface);padding:8px 12px;border-radius:8px}
 .mb{margin-bottom:18px}.sp24{height:24px}.small{color:var(--muted);font-size:13.5px;margin-top:12px}
