@@ -548,6 +548,7 @@ const PAGES = {
       $("#sx").innerHTML = `<div class="grid g3">${[["confirmed", "Confirmed Restrictions", "ban"], ["maybe", "Maybe Risk", "alert"], ["events", "Holidays and Events", "cal"]].map(k => `<div class="card kpi"><div class="lbl">${ic(k[2])}${t(k[1])}</div><div class="val">${nf(s.counts[k[0]])}</div><div class="hint">${by(k[0]).length} countries / jurisdictions</div></div>`).join("")}</div>
         <div class="grid g2" style="margin-top:16px"><div class="card pad"><h3>Trademark records by jurisdiction</h3>${donut(by("confirmed").concat(by("maybe")).reduce((a, [c, n]) => { const f = a.find(x => x[0] === c); f ? f[1] += n : a.push([c, n]); return a; }, []))}</div>
         <div class="card pad"><h3>Records by status</h3>${bars(Object.entries(cov.filter(c => c.kind !== "events").reduce((m, c) => (m[c.status] = (m[c.status] || 0) + c.records, m), {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([a, b]) => [label(a), b]))}</div></div>
+        ${tmMatrix(cov)}
         <div class="card pad" style="margin-top:16px"><h3>Event coverage</h3><p class="sub">${by("events").length} country codes</p><div class="meta">${by("events").slice(0, 80).map(([c, n]) => `<span class="pill">${esc(c)} · ${n}</span>`).join("")}</div></div>
         <div class="card tw" style="margin-top:16px"><table class="t"><thead><tr><th>Import</th><th>State</th><th class="num">Imported</th><th>Cursor</th><th>Updated</th><th>Error</th></tr></thead><tbody>${(s.imports || []).filter(i => !/^nager:\d/.test(i.id)).slice(0, 30).map(i => `<tr><td><b>${esc(i.id)}</b></td><td><span class="pill ${i.state === "completed" ? "g" : i.state === "running" ? "b" : i.state === "failed" ? "r" : ""}">${esc(i.state)}</span></td><td class="num">${nf(i.imported)}</td><td class="note">${esc(String(i.cursor || "").slice(0, 50))}</td><td>${dt(i.updated_at)}</td><td class="note">${esc(i.error || "")}</td></tr>`).join("")}</tbody></table></div>
         <p class="note">${esc(s.limitations || "")}</p>`;
@@ -662,6 +663,39 @@ async function apiManager(v) {
     } catch (e) { out.textContent = "✖ " + e.message; }
     b.disabled = false;
   }));
+}
+
+
+const TM_REGISTRIES = [
+  ["AU","Australia","IP Australia — IP RAPID (CC BY 4.0)","collected","Bulk ZIP; owners/classes not in imported tables"],
+  ["CA","Canada","CIPO researcher datasets (OGL-Canada)","collected","Owners + Nice classes included; release 2025-01-28"],
+  ["US","United States","USPTO Open Data Portal","pending_key","Free ODP API key required (API Manager); adapter planned"],
+  ["EU","European Union","EUIPO","agreement","Bulk/API access requires an agreement"],
+  ["INT","International (Madrid)","WIPO Global Brand Database / Madrid Monitor","blocked","Terms prohibit automated bulk collection"],
+  ["GB","United Kingdom","UK IPO","blocked","Automated download returned HTTP 403"],
+  ["FR","France","INPI data.inpi.fr","investigating","Open data portal needs a free account; not yet configured"],
+  ["DE","Germany","DPMA DPMAconnect","investigating","Registration-based bulk service; terms under review"],
+  ["ES","Spain","OEPM","investigating","No verified free bulk export found yet"],
+  ["IT","Italy","UIBM","investigating","No verified free bulk export found yet"],
+  ["MA","Morocco","OMPIC","investigating","Search portal only; no public bulk dataset found"],
+  ["CN","China","CNIPA","investigating","No public bulk export found"],
+  ["JP","Japan","JPO / J-PlatPat","investigating","Bulk data via JPO requires application"],
+  ["KR","South Korea","KIPRIS Plus","investigating","API requires registration (free tier possible)"],
+  ["IN","India","IP India","investigating","Search portal only"],
+  ["BR","Brazil","INPI Brazil","investigating","Weekly RPI journal XML publicly downloadable — candidate source"],
+  ["MX","Mexico","IMPI","investigating","Search portal only"],
+  ["TR","Türkiye","TÜRKPATENT","investigating","Search portal only"],
+  ["SA","Saudi Arabia","SAIP","investigating","Search portal only"],
+  ["AE","United Arab Emirates","Ministry of Economy","investigating","Search portal only"],
+  ["OAPI","OAPI (17 African states)","OAPI","investigating","No bulk dataset found"],
+  ["ARIPO","ARIPO","ARIPO","investigating","No bulk dataset found"],
+  ["NZ","New Zealand","IPONZ","investigating","API requires registration"],
+  ["SG","Singapore","IPOS","investigating","Open data candidates under review"],
+];
+const TM_STATUS = {collected: ["Collected", "g"], pending_key: ["Pending API key", "b"], agreement: ["Needs agreement", "y"], blocked: ["Not permitted / blocked", "r"], investigating: ["Investigating", ""]};
+function tmMatrix(cov) {
+  const recs = {}; cov.filter(c => c.kind !== "events").forEach(c => recs[c.country] = (recs[c.country] || 0) + c.records);
+  return `<div class="card tw" style="margin-top:16px"><div class="pad"><h3>Trademark jurisdiction coverage</h3><p class="sub">Every registry investigated so far, with its real access status. Coverage is not worldwide yet.</p></div><table class="t"><thead><tr><th>Jurisdiction</th><th>Official source</th><th>Status</th><th class="num">Records imported</th><th>Limitation / next step</th></tr></thead><tbody>${TM_REGISTRIES.map(r => `<tr><td><b>${esc(r[1])}</b> <span class="note">${esc(r[0])}</span></td><td>${esc(r[2])}</td><td><span class="pill ${TM_STATUS[r[3]][1]}">${TM_STATUS[r[3]][0]}</span></td><td class="num">${nf(recs[r[0]] || 0)}</td><td class="note">${esc(r[4])}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ---------- shell: sidebar, router, theme, language, search ---------- */
