@@ -36,7 +36,7 @@ const AR = {
   "Upcoming Events":"المناسبات القادمة","Global Event Calendar":"تقويم المناسبات العالمي","Opportunity Finder":"مكتشف الفرص",
   "Trademark Checker":"فاحص العلامات التجارية","Confirmed Restrictions":"القيود المؤكدة","Maybe Risk":"مخاطر محتملة","Phrase Risk Analysis":"تحليل مخاطر العبارات",
   "Saved Niches":"النيتشات المحفوظة","Favorites":"المفضلة","Watchlist":"قائمة المتابعة","Niche Comparison":"مقارنة النيتشات","Research History":"سجل البحث",
-  "Reports and Exports":"التقارير والتصدير","API Manager":"مدير واجهات API","Database Statistics":"إحصاءات قواعد البيانات","Research Sources":"مصادر البحث","RAMO Connection":"اتصال RAMO","Settings":"الإعدادات",
+  "Reports and Exports":"التقارير والتصدير","Designs":"التصاميم","Generated Designs":"التصاميم المُنشأة","Automatic Design":"التصميم التلقائي","Design Studio":"استوديو التصميم","API Manager":"مدير واجهات API","Database Statistics":"إحصاءات قواعد البيانات","Research Sources":"مصادر البحث","RAMO Connection":"اتصال RAMO","Settings":"الإعدادات",
   "Connected":"متصل","Connecting…":"جارٍ الاتصال…","Research engine busy":"محرك البحث مشغول","Disconnected":"غير متصل","Connection error":"خطأ في الاتصال",
   "Opportunity":"الفرصة","Demand":"الطلب","Competition":"المنافسة","Popularity":"الشعبية","Growth":"النمو","Confidence":"الثقة","Risk":"المخاطر",
   "Start research":"ابدأ البحث","Search":"بحث","Filters":"الفلاتر","Reset":"إعادة تعيين","Sort by":"ترتيب حسب","Product":"المنتج","Period":"الفترة",
@@ -54,6 +54,7 @@ const NAV = [
   ["Research", [["dashboard","Dashboard","dash"],["explorer","Niche Explorer","explore"],["keyword","Keyword Explorer","key"],["discovery","Automatic Discovery","radar"],
     ["products","Product Research","box"],["bestsellers","Bestseller Research","trophy"],["trending","Trending Niches","trend"],["emerging","Emerging Niches","spark"],
     ["cross","Cross-Niche Research","cross"],["competitors","Competitor Research","users"]]],
+  ["Designs", [["designs","Generated Designs","img"],["designauto","Automatic Design","spark"]]],
   ["Opportunities", [["seasonal","Seasonal Niches","leaf"],["evergreen","Evergreen Niches","infinity"],["upcoming","Upcoming Events","clock"],["calendar","Global Event Calendar","cal"],["opportunity","Opportunity Finder","target"]]],
   ["Protection", [["trademark","Trademark Checker","shield"],["confirmed","Confirmed Restrictions","ban"],["maybe","Maybe Risk","alert"],["phrase","Phrase Risk Analysis","text"]]],
   ["Workspace", [["saved","Saved Niches","bookmark"],["favorites","Favorites","star"],["watchlist","Watchlist","eye"],["compare","Niche Comparison","cols"],["history","Research History","clock"],["exports","Reports and Exports","down"]]],
@@ -330,7 +331,7 @@ async function openNiche(id) {
   dr.innerHTML = `<div class="dh"><div style="flex:1"><div class="sk" style="height:26px;width:40%"></div></div><button class="ibtn" data-close>${ic("x")}</button></div><div class="db">${skel(3, 140)}</div>`;
   let n;
   try { n = await api(`/niches/${id}`); } catch (e) { dr.querySelector(".db").innerHTML = errBox(e); return; }
-  const tabs = ["Overview", "Gallery", "References", "Competitors", "Evidence", "Risk", "Sub-niches"];
+  const tabs = ["Overview", "Design Studio", "Gallery", "References", "Competitors", "Evidence", "Risk", "Sub-niches"];
   dr.innerHTML = `<div class="dh"><div style="flex:1"><div class="crumb">${esc((n.product_types || []).map(label).join(" · ") || "Niche")}</div><h2><bdi>${esc(n.name)}</bdi></h2>
     <div class="meta" style="margin-top:8px">${n.status === "analyzed" ? `<span class="pill g">Verified evidence</span>` : `<span class="pill">${esc(label(n.status))}</span>`}${riskPill(n.database_risk?.level || n.risk_level)}<span class="pill">${esc(n.assessment?.classification || "")}</span><span class="pill">First seen by RAMO ${dt(n.first_seen_by_ramo_at)}</span>${n.first_published_at ? `<span class="pill b">Earliest evidence ${dt(n.first_published_at)}</span>` : ""}</div></div>
     <div class="bar"><button class="btn sm" data-fav="${esc(n.id)}">${ic("star")}${n.favorite ? "Saved" : t("Save")}</button><button class="btn sm" data-cmp="${esc(n.id)}">${ic("cols")}Compare</button><button class="ibtn" data-close>${ic("x")}</button></div></div>
@@ -755,6 +756,133 @@ const INFO = {
 };
 function infoPage(v, id) { v.innerHTML = header("FindNich", INFO[id][0]) + `<div class="card pad" style="max-width:860px;line-height:1.7">${INFO[id][1]}</div>`; }
 
+
+/* ---------- Designs (RAMO Image Studio Design mode) ---------- */
+const STYLES_D = [["","Auto (from niche)"],["silhouette_type","Silhouette + giant word"],["breakthrough","Breakthrough letters"],["lineart_halftone","Line art + halftone"],["varsity_script","Varsity + script"],["calligraffiti","Calligraffiti"],["vintage","Vintage badge"],["retro","Retro 80s"],["streetwear","Streetwear"],["minimalist","Minimalist"],["kawaii","Kawaii"],["funny","Funny"],["automotive","Automotive"],["gothic","Gothic"],["halftone","Halftone comic"],["distressed","Distressed print"],["illustration","Illustration"]];
+const designUrl = (fid, variant = "thumb", download = false) => { const q = new URLSearchParams({variant}); if (download) q.set("download", "true"); if (apiBase() && LS.get("accessKey", "")) q.set("k", LS.get("accessKey", "")); return `${apiBase()}/api/market/designs/file/${fid}?${q}`; };
+const STAGE_TXT = {queued: "Queued", waiting_resources: "Waiting for GPU/RAM", starting: "Loading model", generating: "Generating", saving: "Saving", done: "Verifying & exporting", analyzing: "Analysing"};
+function designCard(d) {
+  const st = d.status === "completed" ? (d.passed ? ["Verified", "g"] : d.passed === false ? (d.corrected_by ? ["Correcting…", "b"] : ["Needs review", "y"]) : (d.exports && d.exports.black ? ["Saved (not verified)", ""] : (Date.now() / 1000 - (d.finished_at || 0) > 300 ? ["Not exported", "r"] : ["Verifying…", "b"]))) : d.status === "failed" ? ["Failed", "r"] : [STAGE_TXT[d.stage] || label(d.status), "b"];
+  const img = d.preview && d.exports && Object.keys(d.exports).length ? `<img decoding="async" src="${designUrl(d.preview)}" alt="">` : `<div class="sk" style="position:absolute;inset:0"></div><span class="noimg">${ic("spark")} ${esc(st[0])}</span>`;
+  return `<article class="card nc" data-design="${esc(d.job_id)}"><div class="thumb" style="aspect-ratio:1;background:#0b0b0b">${img}<div class="badges"><span class="pill ${st[1]}">${esc(st[0])}</span><span class="pill">${esc(label(d.style || ""))}</span></div></div>
+    <div class="nb"><h3>${esc(d.niche || "Design")}</h3><div class="meta">${d.text ? `<span class="pill p">“${esc(d.text)}”</span>` : `<span class="pill">illustration only</span>`}<span class="pill">attempt ${d.attempt || 1}</span>${d.verification?.quality ? `<span class="pill g">quality ${d.verification.quality}/10</span>` : ""}</div>
+    <div class="note">${d.verification?.text_read ? "Read: “" + esc(d.verification.text_read) + "” · " : ""}${ago(d.finished_at || d.created_at)}</div></div></article>`;
+}
+function designViewer(d) {
+  const lb = $("#lb"); lb.classList.add("on");
+  const ex = d.exports || {}, bgs = [["black", "#000"], ["white", "#fff"], ["transparent", "repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/24px 24px"], ["custom", "#1e3a5f"]];
+  let bg = 0;
+  const draw = () => {
+    lb.innerHTML = `<button class="ibtn x" data-lbx>${ic("x")}</button>
+      <div style="background:${bgs[bg][1]};padding:18px;border-radius:12px;max-width:80vw"><img id="lbi" style="max-height:62vh;display:block" src="${designUrl(ex.transparent || d.preview, "full")}" alt=""></div>
+      <div class="bar">${bgs.map((b, i) => `<button class="btn sm" data-bg="${i}">${b[0]}</button>`).join("")}</div>
+      <div class="bar">${Object.entries(ex).map(([k, fid]) => `<a class="btn sm pri" href="${designUrl(fid, "full", true)}">${ic("down")}${esc(k)}${k === "print" ? " 4500×5400" : ""}</a>`).join("")}<button class="btn sm" data-regen>${ic("refresh")}More variations</button></div>
+      <p>${esc(d.niche || "")} · ${esc(label(d.style || ""))} · ${d.text ? "“" + esc(d.text) + "”" : "no lettering"} · ${esc(d.model || "")}${d.metrics?.generate_s ? ` · ${d.metrics.generate_s} s` : ""}<br>
+      ${d.passed ? "✔ Verified: exact lettering, standalone artwork, plain background" : esc(((d.verification || {}).problems || []).join("; ") || (d.verification || {}).note || "")}<br><span style="opacity:.75">${esc(d.rationale || "")}</span></p>`;
+    $$("[data-bg]", lb).forEach(b => b.onclick = () => { bg = +b.dataset.bg; draw(); });
+    $("[data-regen]", lb).onclick = async () => { try { await api("/designs", {method: "POST", body: {niche_id: d.niche_id, count: 3, style: d.style || null}}); toast("3 new variations queued in Image Studio"); } catch (e) { toast(e.message, true); } };
+  };
+  lb.onclick = e => { if (e.target.closest("[data-lbx]") || e.target === lb) lb.classList.remove("on"); };
+  draw();
+}
+document.addEventListener("click", async e => { const c = e.target.closest("[data-design]"); if (!c) return; const rows = (await api(`/designs?limit=300`)).items; const d = rows.find(r => r.job_id === c.dataset.design); if (d) designViewer(d); });
+async function designGallery(el, query = "", poll = true) {
+  let sig = "";
+  while (document.body.contains(el)) {
+    let r; try { r = await api(`/designs?limit=120${query}`); } catch (e) { el.innerHTML = errBox(e, true); return; }
+    const items = r.items.filter(i => !i.corrected_by);         // superseded attempts are hidden, the final one is shown
+    const s = JSON.stringify(items.map(i => [i.job_id, i.status, i.stage, i.passed, Object.keys(i.exports || {}).length]));
+    if (s !== sig) { sig = s; el.innerHTML = items.length ? `<div class="note" style="margin-bottom:10px">${items.length} designs · ${r.active} generating now</div><div class="ngrid">${items.map(designCard).join("")}</div>` : `<div class="card">${empty("No designs yet", "Open a niche and use its Design Studio tab, or start Automatic Design.", "spark")}</div>`; }
+    if (!poll) return;
+    await new Promise(res => setTimeout(res, r.active ? 4000 : 12000));   // fast while Image Studio is working
+  }
+}
+function designForm(prefix) {
+  return `<div class="grid g3"><label class="field">Number of designs<select class="in" id="${prefix}n">${[1, 3, 5, 10].map(n => `<option ${n === 3 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <label class="field">Style<select class="in" id="${prefix}s">${STYLES_D.map(s => `<option value="${s[0]}">${esc(s[1])}</option>`).join("")}</select></label>
+    <label class="field">Strategy<select class="in" id="${prefix}g"><option value="auto">Auto (Hybrid when text is required)</option><option value="hybrid">Hybrid: AI illustration + exact typography</option><option value="ai">AI: model draws everything</option></select></label>
+    <label class="field">Exact text (empty = RAMO decides from the niche)<input class="in" id="${prefix}t" maxlength="60" placeholder="e.g. RISE ALONE"></label>
+    <label class="field">Secondary tagline<input class="in" id="${prefix}l" maxlength="60" placeholder="e.g. NO SHORTCUTS"></label>
+    <label class="field">Background<select class="in" id="${prefix}b"><option value="">Auto</option><option value="black">Black (dark garments)</option><option value="white">White (light garments)</option></select></label></div>`;
+}
+const designBody = (p, nicheId) => clean({niche_id: nicheId, count: +$("#" + p + "n").value, style: $("#" + p + "s").value || null, strategy: $("#" + p + "g").value,
+  text: $("#" + p + "t").value.trim() || null, tagline: $("#" + p + "l").value.trim() || null, background: $("#" + p + "b").value || null});
+TABS["Design Studio"] = async (n, el) => {
+  const risk = n.database_risk?.level || n.risk_level;
+  el.innerHTML = `<div class="card pad"><h3>Design Studio — ${esc(n.name)}</h3><p class="sub">RAMO builds a brief from this niche's research (audience: ${esc(n.audience || (n.product_types || []).join(", ") || "inferred")}, risk: ${esc(label(risk || "unknown"))}) and sends it to Image Studio Design mode. Every design is verified (exact lettering, no mockups, plain background) and corrected automatically. Trademark-risky wording is never placed automatically.</p>
+    ${designForm("ds")}<div class="bar" style="margin-top:14px;justify-content:space-between"><span class="note">Generation ≈ 20–30 s per image on this PC; verified designs typically 2–6 min including automatic corrections. You can leave the page.</span><button class="btn pri" id="dsgo">${ic("spark")}Generate designs</button></div><div id="dsbrief" class="note" style="margin-top:10px"></div></div><div id="dsg" style="margin-top:16px"></div>`;
+  $("#dsgo").onclick = async () => { $("#dsgo").disabled = true; try { const r = await api("/designs", {method: "POST", body: designBody("ds", n.id), timeout: 60000});
+      $("#dsbrief").innerHTML = r.briefs.map(b => `• Variation ${b.variation}: <b>${esc(label(b.style))}</b> — ${esc(b.rationale)}`).join("<br>"); toast(`${r.submitted.length + r.queued_later} designs queued in Image Studio`); }
+    catch (e) { toast(e.message, true); } $("#dsgo").disabled = false; };
+  designGallery($("#dsg"), `&niche_id=${encodeURIComponent(n.id)}`);
+};
+PAGES.designs = v => { v.innerHTML = header("Designs", "Generated Designs", "Standalone print-ready artwork from Image Studio Design mode. Click a design for backgrounds, details and downloads.") + `<div id="dg"></div>`; designGallery($("#dg")); };
+PAGES.designauto = v => {
+  v.innerHTML = header("Designs", "Automatic Design", "Research → discovery → risk check → design brief → Image Studio → verification → gallery, without entering a niche.") +
+    `<div class="card pad"><div class="grid g3"><label class="field">${t("Period")}<select class="in" id="adp">${PERIODS.slice(0, 4).map(p => `<option value="${p[0]}">${t(p[1])}</option>`).join("")}</select></label>
+    <label class="field">Product<select class="in" id="adx">${PRODUCTS.slice(1, 6).map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join("")}</select></label>
+    <label class="field">Niches to design for<select class="in" id="adk"><option>1</option><option selected>3</option><option>5</option></select></label></div>${designForm("ad")}
+    <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn pri" id="adgo">${ic("radar")}Discover & design</button></div><div id="adlog" class="stream"></div></div><div id="adg" style="margin-top:16px"></div>`;
+  const log = m => $("#adlog").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} — ${esc(m)}</div>`);
+  $("#adgo").onclick = async () => {
+    $("#adgo").disabled = true;
+    try {
+      const job = await api("/jobs", {method: "POST", body: {mode: "discovery", seeds: [], taxonomy: [$("#adx").value], period: {preset: $("#adp").value}, depth: 1, time_budget_min: 8, max_niches: 80}});
+      log(`Discovery job started in RAMO (${job.name})`);
+      let j; do { await new Promise(r => setTimeout(r, 5000)); j = await api(`/jobs/${job.id}`); log(`${label(j.status)} · ${j.counters?.dated_items || 0} dated items · ${j.counters?.discovered || 0} niches`); } while (["running", "queued"].includes(j.status));
+      let picks = (await api("/niches/search", {method: "POST", body: {job_id: job.id, limit: +$("#adk").value, sort: "opportunity", risk_levels: ["none", "low"]}})).items;
+      if (!picks.length) { log("No verified niche in this period — using the strongest recent verified niches instead (stated honestly)."); picks = (await api("/niches/search", {method: "POST", body: {limit: +$("#adk").value, sort: "opportunity", fresh_days: 30, risk_levels: ["none", "low"]}})).items; }
+      for (const n of picks) { const r = await api("/designs", {method: "POST", body: designBody("ad", n.id), timeout: 60000}); log(`Design brief for “${n.name}” sent to Image Studio (${r.briefs.length} variations)`); }
+      if (!picks.length) log("No eligible niche found. Nothing was generated.");
+    } catch (e) { log("Error: " + e.message); }
+    $("#adgo").disabled = false;
+  };
+  designGallery($("#adg"));
+};
+
+/* ---------- notification centre (bell + sound) ---------- */
+const NOTE = {items: LS.get("notes", []), seen: LS.get("notesSeen", 0), since: LS.get("notesSince", Date.now() / 1000 - 86400)};
+function bellSound() {
+  if (LS.get("noteSound", true) === false) return;
+  try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), vol = LS.get("noteVolume", 0.25);
+    [[880, 0], [1320, 0.12]].forEach(([f, t0]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t0); g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t0 + 0.9);
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t0); o.stop(ctx.currentTime + t0 + 1); }); } catch {}
+}
+function drawBell() {
+  const unread = NOTE.items.filter(n => n.at > NOTE.seen).length;
+  $("#bellCt").textContent = unread || ""; $("#bellCt").style.display = unread ? "" : "none";
+}
+async function pollNotes() {
+  if (isPublic && !apiBase()) return;
+  try {
+    const r = await api(`/notifications?since=${NOTE.since}`);
+    const known = new Set(NOTE.items.map(n => n.id)), fresh = r.items.filter(n => !known.has(n.id));
+    if (fresh.length) {
+      NOTE.items = [...fresh, ...NOTE.items].slice(0, 200); LS.set("notes", NOTE.items);
+      fresh.slice(0, 3).forEach(n => toast(n.title));
+      if (fresh.some(n => n.type === "design_ready")) bellSound();
+      if (LS.get("notify", false) && "Notification" in window && Notification.permission === "granted") fresh.slice(0, 2).forEach(n => new Notification(n.title, {body: n.body, icon: n.thumb ? designUrl(n.thumb) : undefined}));
+    }
+    NOTE.since = Math.max(NOTE.since, ...NOTE.items.map(n => n.at)); LS.set("notesSince", NOTE.since); drawBell();
+  } catch {}
+}
+function openBell() {
+  const lb = $("#lb"); lb.classList.add("on"); NOTE.seen = Date.now() / 1000; LS.set("notesSeen", NOTE.seen); drawBell();
+  lb.innerHTML = `<div class="card" style="width:min(560px,94vw);max-height:80vh;overflow:auto;color:var(--text)"><div class="pad bar" style="justify-content:space-between"><h3>Notifications</h3><span class="bar"><button class="btn sm" id="ntsnd">${LS.get("noteSound", true) === false ? "Sound off" : "Sound on"}</button><button class="btn sm" id="nttest">Test bell</button><button class="btn sm" id="ntclr">Clear</button><button class="ibtn" data-lbx>${ic("x")}</button></span></div>
+    ${NOTE.items.length ? NOTE.items.map(n => `<div class="pad" style="border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;cursor:pointer" data-note="${esc(n.id)}">${n.thumb ? `<img src="${designUrl(n.thumb)}" style="width:56px;height:56px;border-radius:8px;object-fit:cover;background:#000">` : `<div class="ei" style="width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--brandSoft);color:var(--brand)">${ic(n.type.startsWith("design") ? "spark" : "radar")}</div>`}<div><b>${esc(n.title)}</b><div class="note">${esc(n.body || "")} · ${ago(n.at)}</div></div></div>`).join("") : `<div class="pad note">No notifications yet.</div>`}</div>`;
+  lb.onclick = async e => {
+    if (e.target.closest("[data-lbx]") || e.target === lb) { lb.classList.remove("on"); return; }
+    if (e.target.closest("#ntsnd")) { LS.set("noteSound", LS.get("noteSound", true) === false); openBell(); return; }
+    if (e.target.closest("#nttest")) { bellSound(); return; }
+    if (e.target.closest("#ntclr")) { NOTE.items = []; LS.set("notes", []); openBell(); return; }
+    const it = e.target.closest("[data-note]"); if (!it) return;
+    const n = NOTE.items.find(x => x.id === it.dataset.note); lb.classList.remove("on");
+    if (n?.job_id && n.type.startsWith("design")) { const d = (await api("/designs?limit=300")).items.find(r => r.job_id === n.job_id); if (d) designViewer(d); }
+    else location.hash = "#history";
+  };
+}
+
 /* ---------- shell: sidebar, router, theme, language, search ---------- */
 function buildNav() {
   const shut = LS.get("shut", []), cur = (location.hash || "#dashboard").slice(1);
@@ -793,6 +921,8 @@ function init() {
   $("#themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   $("#langBtn").onclick = () => { lang = lang === "ar" ? "en" : "ar"; LS.set("lang", lang); applyLang(); route(); };
   $("#conn").onclick = () => location.hash = "#connection";
+  $("#bell").innerHTML = ic("alert") + `<span id="bellCt" style="position:absolute;top:-4px;right:-4px;background:var(--danger);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;display:none"></span>`;
+  $("#bell").onclick = openBell; drawBell(); pollNotes(); setInterval(pollNotes, 15000);
   // global search with suggestions from stored niches
   let h; const gs = $("#gs"), sg = $("#sugg");
   gs.oninput = () => { clearTimeout(h); const q = gs.value.trim(); if (q.length < 2) { sg.classList.remove("on"); return; } h = setTimeout(async () => {
