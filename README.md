@@ -2,7 +2,7 @@
 
 **Evidence-based niche research for print-on-demand, Amazon KDP and digital products.**
 
-Live site: https://barbonselvar.github.io/findnich/
+Live app: https://barbonselvar.github.io/findnich/ · About, privacy and terms: https://barbonselvar.github.io/findnich/about/
 
 FindNich helps small creators discover niches, check trademark risk and plan around global events using
 dated, attributed public evidence — never invented sales, revenue or search-volume numbers.

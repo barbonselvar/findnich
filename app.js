@@ -1,124 +1,739 @@
 "use strict";
-const $ = (s, r = document) => r.querySelector(s);
+/* FindNich 3.0 — local research client for RAMO Market Lab 1. Every number shown comes from the RAMO API. */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const I = {
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
-  radar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></svg>',
-  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
-  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
-  img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg>',
-  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>',
-  db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
-  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+const LS = {get(k, d) { try { const v = localStorage.getItem("fn3." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+            set(k, v) { try { localStorage.setItem("fn3." + k, JSON.stringify(v)); } catch {} }};
+
+/* ---------- icons ---------- */
+const P = {
+  dash:"M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z", explore:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4 6-2.5 5.5L8 16l2.5-5.5z",
+  key:"M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4",
+  radar:"M12 12 19 5M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5", box:"M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+  trophy:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3", trend:"M3 17l6-6 4 4 8-8M15 7h6v6",
+  spark:"M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8", cross:"M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M4 4l16 16M20 4 4 20",
+  users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6", leaf:"M5 21c0-9 5-15 16-16-1 11-7 16-16 16zM5 21l7-7",
+  infinity:"M18 8a4 4 0 1 1 0 8c-3 0-5-4-6-4s-3 4-6 4a4 4 0 1 1 0-8c3 0 5 4 6 4s3-4 6-4z", cal:"M3 6h18v15H3zM3 10h18M8 3v5M16 3v5",
+  globe:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18", target:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
+  shield:"M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4", ban:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8", alert:"M12 3 2 21h20zM12 10v5M12 18h.01",
+  text:"M4 6h16M4 12h10M4 18h7", bookmark:"M6 3h12v18l-6-4-6 4z", star:"M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z",
+  eye:"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", cols:"M4 4h6v16H4zM14 4h6v16h-6z", clock:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  down:"M12 3v12M7 10l5 5 5-5M4 21h16", db:"M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  plug:"M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4", source:"M4 4h16v4H4zM4 10h16v4H4zM4 16h16v4H4z", gear:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  search:"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", menu:"M3 6h18M3 12h18M3 18h18", side:"M3 4h18v16H3zM9 4v16", sun:"M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
+  moon:"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z", play:"M6 4l14 8-14 8z", pause:"M7 4h4v16H7zM13 4h4v16h-4z", x:"M6 6l12 12M18 6 6 18", ext:"M14 3h7v7M10 14 21 3M19 14v7H3V5h7",
+  img:"M3 4h18v16H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5L5 20", refresh:"M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5", plus:"M12 5v14M5 12h14", grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
 };
-// status: live = works on this public site, local = works in the local RAMO installation, plan = not yet available
-const FEATURES = [
-  ["search", "Keyword Explorer", "Contextual phrases, sub-niches and micro-niches from real sources, not exact-match lists.", "local"],
-  ["radar", "Automatic discovery", "Today / week / month / year scans of dated listings and discussions. Verified niches need independent evidence.", "local"],
-  ["users", "Social research via Agent Reach", "Public Reddit, YouTube, Facebook pages, Bilibili, V2EX and LinkedIn signals — community evidence, never sales.", "local"],
-  ["chart", "Evidence-based scoring", "Popularity, momentum, competition, seasonality and confidence with documented methods. Unknown stays unknown.", "local"],
-  ["img", "Niche image galleries", "Up to ten verified, attributed images per niche, labelled product example or inspiration, with licence.", "local"],
-  ["shield", "Trademark & risk checker", "Matches against confirmed registration evidence and uncertain-risk records, with jurisdiction and status.", "local"],
-  ["cal", "Global event calendar", "Commercial, religious, international and community events with POD and KDP preparation deadlines.", "live"],
-  ["db", "Global databases & exports", "Confirmed restrictions, maybe-risk and events databases with streaming Excel exports.", "local"],
-  ["globe", "Marketplace APIs (Etsy and others)", "Official API access to public listing data for competition analysis.", "plan"],
-  ["chart", "Watchlists & notifications", "Monitor niches for trend, competition and risk changes.", "plan"],
-];
-const PILLARS = [
-  ["radar", "Discover", "Find emerging, seasonal and evergreen niches from dated public evidence."],
-  ["shield", "De-risk", "Check phrases against trademark and restriction records before you design."],
-  ["cal", "Plan", "Know when to research, design and publish for every major event worldwide."],
-];
+const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || P.dash}"/></svg>`;
+
+/* ---------- i18n ---------- */
+let lang = LS.get("lang", "en");
 const AR = {
-  "nav.home":"الرئيسية","nav.features":"الميزات","nav.app":"تطبيق البحث","nav.events":"تقويم المناسبات","nav.how":"كيف يعمل","nav.about":"من نحن","nav.contact":"اتصل بنا",
-  "hero.eyebrow":"ذكاء النيتشات · الأدلة أولاً","hero.title":"اكتشف <span>نيتشات حقيقية</span> قبل الجميع",
-  "hero.lead":"يساعد FindNich بائعي الطباعة عند الطلب وناشري KDP وصنّاع المنتجات الرقمية على اكتشاف النيتشات وفحص مخاطر العلامات التجارية والتخطيط للمناسبات العالمية — بأدلة مؤرخة وموثقة المصدر بدلاً من أرقام مختلقة.",
-  "hero.cta1":"استكشف الميزات","hero.cta2":"كيف يعمل FindNich","home.status":"الحالة الحالية",
-  "home.statusText":"FindNich حالياً تطبيق بحث يعمل مع RAMO Market، وهو محرك بحث مثبت على حاسوب المطوّر. يعرض هذا الموقع العام المنتج وواجهته؛ أما البحث الحي وقواعد البيانات وواجهات API فتعمل فقط في النسخة المحلية. الميزات المعلّمة «مخطط لها» غير متاحة بعد.",
-  "features.title":"الميزات","features.sub":"كل ميزة موسومة بصدق: متاحة محلياً، أو على الموقع العام، أو مخطط لها.",
-  "app.title":"مساحة البحث","app.sub":"هذه واجهة FindNich. على الموقع العام لا تتصل بأي محرك بحث، لذا تعرض حالات فارغة بدلاً من بيانات تجريبية.",
-  "app.research":"البحث","app.dashboard":"لوحة التحكم","app.keyword":"مستكشف الكلمات","app.discovery":"الاكتشاف التلقائي","app.trending":"الرائج والناشئ","app.seasonal":"الموسمي والدائم",
-  "app.analyze":"التحليل","app.products":"بحث المنتجات","app.competitors":"المنافسون","app.compare":"مقارنة النيتشات","app.risk":"العلامات والمخاطر",
-  "app.data":"البيانات","app.events":"تقويم المناسبات","app.databases":"قواعد البيانات","app.exports":"التقارير والتصدير","app.go":"ابحث","app.ph":"حب الكلاب، ممرضة، صيد…",
-  "app.k1":"النيتشات المحفوظة","app.k2":"جديد هذا الأسبوع","app.k3":"مناسبات قادمة","app.k4":"مصادر متصلة",
-  "app.emptyT":"محرك البحث غير متصل","app.emptyD":"البحث الحي والاكتشاف والمعارض وفحص المخاطر تعمل في نسخة FindNich المحلية المدعومة بـ RAMO Market. لا شيء هنا محاكى.",
-  "events.title":"تقويم المناسبات العالمي","events.sub":"مناسبات تجارية ودينية ودولية ومجتمعية قادمة مع مواعيد التحضير. التواريخ الإسلامية تقديرات محسوبة؛ التواريخ الرسمية تتبع رؤية الهلال لدى السلطات الوطنية.",
-  "events.chart":"عدد المناسبات شهرياً (12 شهراً قادمة)","events.allCat":"كل الفئات","events.allCountry":"كل المناطق","events.loading":"جارٍ تحميل التقويم…",
-  "how.title":"كيف يعمل FindNich","how.p1":"FindNich هو الواجهة. يتم البحث بواسطة RAMO Market Lab 1، وهو محرك بحث محلي يجمع أدلة عامة مؤرخة ويقيّم النيتشات بطرق موثقة ويفحصها مقابل قواعد بيانات المخاطر.",
-  "how.h2":"محلي بالتصميم","how.p2":"يبقى محرك البحث ونماذج الذكاء الاصطناعي وقواعد البيانات وبيانات الاعتماد على حاسوب المالك. هذا الموقع ثابت: لا يتصل بذلك الحاسوب ولا يجمع أي بيانات شخصية.",
-  "how.h3":"قواعد الأدلة","how.h4":"مصادر البيانات","about.title":"عن FindNich","contact.title":"اتصل بنا",
-  "contact.p":"يمكن إرسال الأسئلة والملاحظات وطلبات الخصوصية عبر متتبع المشكلات العام للمشروع على GitHub.","contact.btn":"افتح مشكلة على GitHub",
-  "foot.note":"مشروع مستقل غير تابع لأي متجر إلكتروني.","foot.privacy":"الخصوصية","foot.terms":"الشروط",
+  "Research":"البحث","Opportunities":"الفرص","Protection":"الحماية","Workspace":"مساحة العمل","System":"النظام",
+  "Dashboard":"لوحة التحكم","Niche Explorer":"مستكشف النيتشات","Keyword Explorer":"مستكشف الكلمات","Automatic Discovery":"الاكتشاف التلقائي",
+  "Product Research":"بحث المنتجات","Bestseller Research":"أكثر المنتجات مبيعاً","Trending Niches":"النيتشات الرائجة","Emerging Niches":"النيتشات الناشئة",
+  "Cross-Niche Research":"البحث المتقاطع","Competitor Research":"بحث المنافسين","Seasonal Niches":"النيتشات الموسمية","Evergreen Niches":"النيتشات الدائمة",
+  "Upcoming Events":"المناسبات القادمة","Global Event Calendar":"تقويم المناسبات العالمي","Opportunity Finder":"مكتشف الفرص",
+  "Trademark Checker":"فاحص العلامات التجارية","Confirmed Restrictions":"القيود المؤكدة","Maybe Risk":"مخاطر محتملة","Phrase Risk Analysis":"تحليل مخاطر العبارات",
+  "Saved Niches":"النيتشات المحفوظة","Favorites":"المفضلة","Watchlist":"قائمة المتابعة","Niche Comparison":"مقارنة النيتشات","Research History":"سجل البحث",
+  "Reports and Exports":"التقارير والتصدير","API Manager":"مدير واجهات API","Database Statistics":"إحصاءات قواعد البيانات","Research Sources":"مصادر البحث","RAMO Connection":"اتصال RAMO","Settings":"الإعدادات",
+  "Connected":"متصل","Connecting…":"جارٍ الاتصال…","Research engine busy":"محرك البحث مشغول","Disconnected":"غير متصل","Connection error":"خطأ في الاتصال",
+  "Opportunity":"الفرصة","Demand":"الطلب","Competition":"المنافسة","Popularity":"الشعبية","Growth":"النمو","Confidence":"الثقة","Risk":"المخاطر",
+  "Start research":"ابدأ البحث","Search":"بحث","Filters":"الفلاتر","Reset":"إعادة تعيين","Sort by":"ترتيب حسب","Product":"المنتج","Period":"الفترة",
+  "No results":"لا توجد نتائج","Loading":"جارٍ التحميل","Retry":"إعادة المحاولة","Export":"تصدير","Close":"إغلاق","Open":"فتح","Save":"حفظ",
+  "Today":"اليوم","This week":"هذا الأسبوع","This month":"هذا الشهر","This year":"هذا العام","Custom":"مخصص",
+  "Overview":"نظرة عامة","Gallery":"المعرض","References":"المراجع","Competitors":"المنافسون","Evidence":"الأدلة","Sub-niches":"النيتشات الفرعية","Trend":"الاتجاه",
+  "Check phrases":"افحص العبارات","Records":"السجلات","Country":"الدولة","Category":"الفئة","Status":"الحالة","Source":"المصدر",
+  "Search niches or start keyword research…":"ابحث في النيتشات أو ابدأ بحث كلمة…","Verified niches":"نيتشات موثقة","Stored niches":"النيتشات المخزنة",
+  "Upcoming events":"مناسبات قادمة","Database records":"سجلات قواعد البيانات","Active sources":"مصادر نشطة","Research jobs":"مهام البحث",
 };
-const AR_FEAT = {"Keyword Explorer":"مستكشف الكلمات","Automatic discovery":"الاكتشاف التلقائي","Social research via Agent Reach":"البحث الاجتماعي عبر Agent Reach","Evidence-based scoring":"تقييم قائم على الأدلة","Niche image galleries":"معارض صور النيتشات","Trademark & risk checker":"فاحص العلامات والمخاطر","Global event calendar":"تقويم المناسبات العالمي","Global databases & exports":"قواعد بيانات عالمية وتصدير","Marketplace APIs (Etsy and others)":"واجهات المتاجر (Etsy وغيرها)","Watchlists & notifications":"قوائم المتابعة والتنبيهات","Discover":"اكتشف","De-risk":"قلّل المخاطر","Plan":"خطّط"};
-const TAG = {live:["In public site","على الموقع العام"],local:["Available locally","متاح محلياً"],plan:["Planned","مخطط له"]};
-const store = {get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
-let lang = store.get("fn.lang") || "en", events = [];
-const EN = {};
-document.querySelectorAll("[data-i18n]").forEach(e => EN[e.dataset.i18n] = e.textContent);
-document.querySelectorAll("[data-i18n-html]").forEach(e => EN[e.dataset.i18nHtml] = e.innerHTML);
-document.querySelectorAll("[data-i18n-ph]").forEach(e => EN[e.dataset.i18nPh] = e.placeholder);
-const t = k => (lang === "ar" && AR[k]) || EN[k] || k;
-const tf = s => (lang === "ar" && AR_FEAT[s]) || s;
+const t = s => (lang === "ar" && AR[s]) || s;
 
-function render() {
-  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
-  document.querySelectorAll("[data-i18n-html]").forEach(e => e.innerHTML = t(e.dataset.i18nHtml));
-  document.querySelectorAll("[data-i18n-ph]").forEach(e => e.placeholder = t(e.dataset.i18nPh));
-  $("#lang").textContent = lang === "ar" ? "English" : "العربية";
-  $("#featureGrid").innerHTML = FEATURES.map(([i, h, p, s]) => `<div class="card"><div class="ico">${I[i]}</div><h3>${esc(tf(h))}</h3><p>${esc(p)}</p><span class="tag ${s}">${TAG[s][lang === "ar" ? 1 : 0]}</span></div>`).join("");
-  $("#pillars").innerHTML = PILLARS.map(([i, h, p]) => `<div class="card"><div class="ico">${I[i]}</div><h3>${esc(tf(h))}</h3><p>${esc(p)}</p></div>`).join("");
-  renderEvents();
-}
-const today = new Date("2026-11-29T00:00:00");
-const now = () => { const d = new Date(); return d > today ? new Date(d.toDateString()) : today; };
-const days = s => Math.round((new Date(s + "T00:00:00") - now()) / 864e5);
-const fmt = s => new Date(s + "T00:00:00").toLocaleDateString(lang === "ar" ? "ar" : "en", {day: "numeric", month: "short"});
-const label = c => c.replace(/_/g, " ").replace(/^\w/, x => x.toUpperCase());
+/* ---------- navigation model ---------- */
+const NAV = [
+  ["Research", [["dashboard","Dashboard","dash"],["explorer","Niche Explorer","explore"],["keyword","Keyword Explorer","key"],["discovery","Automatic Discovery","radar"],
+    ["products","Product Research","box"],["bestsellers","Bestseller Research","trophy"],["trending","Trending Niches","trend"],["emerging","Emerging Niches","spark"],
+    ["cross","Cross-Niche Research","cross"],["competitors","Competitor Research","users"]]],
+  ["Opportunities", [["seasonal","Seasonal Niches","leaf"],["evergreen","Evergreen Niches","infinity"],["upcoming","Upcoming Events","clock"],["calendar","Global Event Calendar","cal"],["opportunity","Opportunity Finder","target"]]],
+  ["Protection", [["trademark","Trademark Checker","shield"],["confirmed","Confirmed Restrictions","ban"],["maybe","Maybe Risk","alert"],["phrase","Phrase Risk Analysis","text"]]],
+  ["Workspace", [["saved","Saved Niches","bookmark"],["favorites","Favorites","star"],["watchlist","Watchlist","eye"],["compare","Niche Comparison","cols"],["history","Research History","clock"],["exports","Reports and Exports","down"]]],
+  ["System", [["stats","Database Statistics","db"],["sources","Research Sources","source"],["apis","API Manager","key"],["connection","RAMO Connection","plug"],["settings","Settings","gear"]]],
+];
+const TITLES = Object.fromEntries(NAV.flatMap(g => g[1].map(i => [i[0], i[1]])));
 
-function renderEvents() {
-  if (!events.length) return;
-  const cat = $("#fCat").value, cc = $("#fCountry").value, kdp = $("#fProduct").value === "kdp";
-  const rows = events.filter(e => days(e.end) >= 0 && (!cat || e.category === cat) && (!cc || e.countries.includes(cc)));
-  $("#evList").innerHTML = rows.length ? rows.slice(0, 60).map(e => {
-    const dl = kdp ? e.kdp_prep : e.prep, d = days(e.start), dd = days(dl);
-    return `<div class="ev"><div class="d">${esc(fmt(e.start))}<small>${new Date(e.start).getFullYear()}</small></div>
-      <div><h4>${esc(e.name)}</h4><p>${esc(label(e.category))} · ${esc(e.countries.join(", "))} · ${esc(e.audience)}${e.confidence.includes("estimate") ? " · <b>estimated date</b>" : ""}</p>
-      <p>${kdp ? "KDP prep" : "Design prep"}: ${esc(fmt(dl))} ${dd < 0 ? "(passed)" : `(${dd} days)`} · <a href="${esc(e.source)}" rel="noopener">source</a></p></div>
-      <div class="days">${d <= 0 ? "now" : `in ${d} days`}</div></div>`;
-  }).join("") : `<div class="empty"><strong>No events match</strong>Try another category or region.</div>`;
-  const months = [...Array(12)].map((_, i) => { const d = new Date(now().getFullYear(), now().getMonth() + i, 1); return [d.getFullYear(), d.getMonth()]; });
-  const counts = months.map(([y, m]) => events.filter(e => { const d = new Date(e.start); return d.getFullYear() === y && d.getMonth() === m && (!cat || e.category === cat) && (!cc || e.countries.includes(cc)); }).length);
-  const max = Math.max(1, ...counts);
-  $("#chart").innerHTML = months.map(([y, m], i) => `<div data-h="${counts[i] / max * 100}" title="${counts[i]}"><em>${counts[i]}</em><span>${new Date(y, m, 1).toLocaleDateString(lang === "ar" ? "ar" : "en", {month: "short"})}</span></div>`).join("");
-  document.querySelectorAll("#chart div").forEach(d => d.style.height = d.dataset.h + "%");
-  $("#kEvents").textContent = events.filter(e => days(e.start) >= 0 && days(e.start) <= 60).length;
+/* ---------- API + connection manager ---------- */
+const isPublic = /github\.io$/.test(location.hostname);
+const apiBase = () => (LS.get("apiBase", "") || "").replace(/\/$/, "");
+const conn = {state: "wait", detail: "", jobs: 0, last: 0, fails: 0};
+let skew = 0; const now = () => new Date(Date.now() + skew), nowMs = () => Date.now() + skew;
+const imgUrl = (nid, iid) => `${apiBase()}/api/market/niches/${nid}/gallery/${iid}${apiBase() && LS.get("accessKey", "") ? "?k=" + encodeURIComponent(LS.get("accessKey", "")) : ""}`;
+class ApiError extends Error { constructor(m, s) { super(m); this.status = s; } }
+async function api(path, opt = {}) {
+  if (isPublic && !apiBase()) throw new ApiError("This public site is not connected to a RAMO engine. Use the local FindNich app (Start FindNich.cmd) or set a RAMO address in Settings.", 0);
+  const init = {method: opt.method || "GET", headers: {"Content-Type": "application/json", "X-FindNich": "1"}};
+  if (apiBase()) { if (LS.get("accessKey", "")) init.headers["X-FindNich-Key"] = LS.get("accessKey", ""); if (LS.get("adminKey", "")) init.headers["X-FindNich-Admin"] = LS.get("adminKey", ""); }
+  if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), opt.timeout || 45000);
+  init.signal = ctl.signal;
+  let r;
+  try { r = await fetch(apiBase() + "/api/market" + path, init); }
+  catch (e) { setConn("bad", e.name === "AbortError" ? "Request timed out" : "FindNich server unreachable"); throw new ApiError(e.name === "AbortError" ? "RAMO did not answer in time. Try again." : "Cannot reach the FindNich local server. Run Start FindNich.cmd.", 0); }
+  finally { clearTimeout(to); }
+  const sd = r.headers.get("date"); if (sd) { const s = new Date(sd) - Date.now(); if (Math.abs(s) > 120000) skew = s; }
+  let data = null; try { data = await r.json(); } catch {}
+  if (!r.ok) {
+    const msg = typeof data?.error === "string" ? data.error : data?.error?.message || data?.detail?.[0]?.msg || (typeof data?.detail === "string" ? data.detail : `HTTP ${r.status}`);
+    if (r.status === 503) setConn("bad", msg);
+    throw new ApiError(msg, r.status);
+  }
+  return data;
 }
-async function loadEvents() {
+function setConn(state, detail = "") {
+  conn.state = state; conn.detail = detail;
+  const el = $("#conn"); el.className = "conn " + ({ok:"ok", busy:"busy", wait:"wait", bad:"bad", off:"bad"}[state] || "");
+  $("#connTxt").textContent = t({ok:"Connected", busy:"Research engine busy", wait:"Connecting…", bad:"Connection error", off:"Disconnected"}[state]);
+  el.title = detail || "";
+}
+async function health() {
+  if (isPublic && !apiBase()) { setConn("off", "Public website: no RAMO engine attached"); return; }
   try {
-    const r = await fetch("data/events.json"); if (!r.ok) throw new Error(r.status);
-    const d = await r.json(); events = d.events;
-    const cats = [...new Set(events.map(e => e.category))].sort(), ccs = [...new Set(events.flatMap(e => e.countries))].sort();
-    $("#fCat").insertAdjacentHTML("beforeend", cats.map(c => `<option value="${esc(c)}">${esc(label(c))}</option>`).join(""));
-    $("#fCountry").insertAdjacentHTML("beforeend", ccs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
-    $("#evNote").textContent = `${d.note} Snapshot generated ${d.generated}.`;
-    renderEvents();
-  } catch (e) { $("#evList").innerHTML = `<div class="empty"><strong>Calendar unavailable</strong>${esc(e.message)}</div>`; }
+    const o = await api("/overview", {timeout: 12000});
+    conn.fails = 0; conn.last = Date.now(); conn.overview = o;
+    const running = (o.jobs || []).filter(j => j.status === "running" || j.status === "queued").length;
+    conn.jobs = running; setConn(running ? "busy" : "ok", running ? `${running} research job(s) running` : "RAMO Market Lab 1 online");
+  } catch (e) { conn.fails++; setConn(conn.fails > 2 ? "off" : "bad", e.message); }
+}
+setInterval(health, 15000);
+
+/* ---------- formatting ---------- */
+const nf = (x, d = 0) => x === null || x === undefined || Number.isNaN(+x) ? "—" : Number(x).toLocaleString(lang === "ar" ? "ar" : "en", {maximumFractionDigits: d});
+const dt = x => { if (!x) return "—"; const d = new Date(typeof x === "number" ? (x < 1e12 ? x * 1000 : x) : x); return isNaN(d) ? "—" : d.toLocaleDateString(lang === "ar" ? "ar" : "en", {year:"numeric", month:"short", day:"numeric"}); };
+const ago = x => { if (!x) return "—"; const s = (nowMs() / 1000 - (x > 1e12 ? x / 1000 : x)); if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago"; };
+const tone = (v, good = true) => v == null ? "" : (good ? (v >= 60 ? "g" : v >= 40 ? "y" : "r") : (v <= 40 ? "g" : v <= 60 ? "y" : "r"));
+const riskPill = l => { const m = {none:["No known match","g"], no_known_match:["No known match","g"], low:["Low risk","b"], low_detected_risk:["Low risk","b"], medium:["Potential risk","y"], potential_risk:["Potential risk","y"], high:["High risk","r"], high_detected_risk:["High risk","r"], critical:["Confirmed restriction","r"], confirmed_applicable_restriction:["Confirmed restriction","r"]}[l] || ["Risk unknown",""]; return `<span class="pill ${m[1]}">${ic("shield")}${m[0]}</span>`; };
+const label = s => String(s || "").replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
+
+/* ---------- UI helpers ---------- */
+function toast(msg, err = false) { const d = document.createElement("div"); if (err) d.className = "e"; d.textContent = msg; $("#toast").append(d); setTimeout(() => d.remove(), err ? 7000 : 3800); }
+const empty = (title, text, icon = "search", action = "") => `<div class="empty"><div class="ei">${ic(icon)}</div><b>${esc(title)}</b><div>${esc(text)}</div>${action}</div>`;
+const errBox = (e, retry) => `<div class="err"><div><b>${esc(t("Connection error"))}:</b> ${esc(e.message || e)}</div>${retry ? `<button class="btn sm" data-retry="${retry}">${ic("refresh")}${t("Retry")}</button>` : ""}</div>`;
+const skel = (n = 6, h = 250) => `<div class="ngrid">${Array.from({length: n}, () => `<div class="card"><div class="sk" style="height:${h}px"></div></div>`).join("")}</div>`;
+const header = (crumb, title, sub, actions = "") => `<div class="ph"><div><div class="crumb">${esc(t(crumb))}</div><h1>${esc(t(title))}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div><div class="bar">${actions}</div></div>`;
+function meter(v) { return `<div class="meter"><i style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></div>`; }
+document.addEventListener("click", e => { const r = e.target.closest("[data-retry]"); if (r) route(); });
+
+/* ---------- charts (SVG, animated) ---------- */
+const DEFS = `<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient><linearGradient id="ca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".5"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>`;
+function bars(data, {h = 200, fmt = nf} = {}) {
+  if (!data.length || data.every(d => !d[1])) return empty("No data yet", "This chart fills in as RAMO stores research.", "dash");
+  const W = 600, pad = 28, bw = (W - pad * 2) / data.length, max = Math.max(...data.map(d => d[1]), 1);
+  return `<svg class="chart" viewBox="0 0 ${W} ${h + 34}" role="img">${DEFS}${[0, .5, 1].map(f => `<line class="gl" x1="${pad}" x2="${W - pad}" y1="${10 + h - f * h}" y2="${10 + h - f * h}"/>`).join("")}
+  ${data.map((d, i) => { const bh = d[1] / max * h; return `<g><title>${esc(d[0])}: ${fmt(d[1])}</title><rect class="b" style="animation-delay:${i * 30}ms" x="${pad + i * bw + bw * .16}" y="${10 + h - bh}" width="${bw * .68}" height="${Math.max(bh, d[1] ? 2 : 0)}" rx="5"/>
+  <text x="${pad + i * bw + bw / 2}" y="${h + 28}" text-anchor="middle">${esc(String(d[0]).slice(0, 9))}</text>${d[1] ? `<text x="${pad + i * bw + bw / 2}" y="${6 + h - bh}" text-anchor="middle" style="font-weight:700;fill:var(--text)">${fmt(d[1])}</text>` : ""}</g>`; }).join("")}</svg>`;
+}
+function line(points, {h = 180} = {}) {
+  const pts = points.filter(p => p[1] != null);
+  if (pts.length < 2) return empty("Not enough history", "At least two dated snapshots are needed to draw a trend.", "trend");
+  const W = 600, pad = 30, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(...ys, 1), y0 = Math.min(...ys, 0);
+  const X = x => pad + (x - x0) / Math.max(x1 - x0, 1) * (W - pad * 2), Y = y => 10 + h - (y - y0) / Math.max(y1 - y0, 1) * h;
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${h + 30}">${DEFS}<line class="gl" x1="${pad}" x2="${W - pad}" y1="${10 + h}" y2="${10 + h}"/><path class="ar" d="${d}L${X(x1)},${10 + h}L${X(x0)},${10 + h}Z"/><path class="ln" d="${d}"/>
+  ${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="var(--brand)"><title>${dt(p[0])}: ${nf(p[1], 1)}</title></circle>`).join("")}
+  <text x="${pad}" y="${h + 26}">${dt(x0)}</text><text x="${W - pad}" y="${h + 26}" text-anchor="end">${dt(x1)}</text></svg>`;
+}
+const PAL = ["#8b5cf6", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#64748b", "#ec4899"];
+function donut(data) {
+  const tot = data.reduce((s, d) => s + d[1], 0);
+  if (!tot) return empty("No data yet", "Nothing has been recorded for this distribution.", "dash");
+  let a = 0; const R = 70, C = 2 * Math.PI * R;
+  return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg class="donut" viewBox="0 0 180 180" width="170">${data.map((d, i) => { const f = d[1] / tot, s = `<circle cx="90" cy="90" r="${R}" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="22" stroke-dasharray="${f * C} ${C}" stroke-dashoffset="${-a * C}" transform="rotate(-90 90 90)"><title>${esc(d[0])}: ${nf(d[1])}</title></circle>`; a += f; return s; }).join("")}<text x="90" y="97" text-anchor="middle">${nf(tot)}</text></svg>
+  <div class="legend" style="flex-direction:column">${data.map((d, i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(d[0])} · <b>${nf(d[1])}</b></span>`).join("")}</div></div>`;
+}
+
+/* ---------- niche cards ---------- */
+const thumbs = new Map();
+function nicheCard(n) {
+  const opp = n.opportunity, comp = n.competition, dem = n.demand;
+  const types = (n.product_types || []).slice(0, 2).map(x => `<span class="pill p">${esc(label(x))}</span>`).join("");
+  const phase = n.trend_phase && n.trend_phase !== "unknown" ? `<span class="pill b">${ic("trend")}${esc(label(n.trend_phase))}</span>` : "";
+  return `<article class="card nc" data-niche="${esc(n.id)}" tabindex="0">
+    <div class="thumb" data-thumb="${esc(n.id)}"><span class="init">${esc((n.name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase())}</span>
+      <div class="badges"><span>${n.status === "analyzed" ? `<span class="pill g">Verified</span>` : `<span class="pill">${esc(label(n.status))}</span>`}</span>${riskPill(n.risk_level)}</div></div>
+    <div class="nb"><h3><bdi>${esc(n.name)}</bdi></h3><div class="meta">${types}${phase}${n.evergreen >= 60 ? `<span class="pill g">Evergreen</span>` : ""}</div>
+      <div class="scores"><div class="sc"><small>${t("Opportunity")}</small><b>${nf(opp, 0)}</b>${meter(opp)}</div><div class="sc"><small>${t("Demand")}</small><b>${nf(dem, 0)}</b>${meter(dem)}</div><div class="sc"><small>${t("Competition")}</small><b>${nf(comp, 0)}</b>${meter(comp)}</div></div>
+      <div class="note">${n.competitor_count ? nf(n.competitor_count) + " observed listings · " : ""}${n.source_count ? n.source_count + " sources · " : ""}updated ${ago(n.updated_at)}</div></div>
+    <div class="nfoot"><button class="btn sm" data-fav="${esc(n.id)}" title="Favorite">${ic("star")}</button><button class="btn sm" data-cmp="${esc(n.id)}" title="Add to comparison">${ic("cols")}</button></div></article>`;
+}
+let thumbObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }), {rootMargin: "200px"});
+async function loadThumb(el) {
+  const id = el.dataset.thumb;
+  try {
+    let g = thumbs.get(id);
+    if (!g) { g = await api(`/niches/${id}/gallery?cached_only=true`); thumbs.set(id, g); }
+    const it = (g.items || []).find(i => i.kind !== "inspiration") || (g.items || [])[0];
+    if (it) { const im = new Image(); im.alt = it.title || it.alt || ""; im.loading = "lazy"; im.onload = () => { el.querySelector(".init")?.remove(); el.prepend(im); }; im.src = imgUrl(id, it.id); }
+    else if (autoCollect.budget-- > 0) queueCollect(el, id);
+    else el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} open to collect images</span>`);
+  } catch {}
+}
+const autoCollect = {budget: 6, chain: Promise.resolve()};
+function queueCollect(el, id) {
+  el.classList.add("loading"); el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} collecting real images…</span>`);
+  autoCollect.chain = autoCollect.chain.then(async () => {
+    if (!document.body.contains(el)) return;
+    try { const g = await api(`/niches/${id}/gallery`, {timeout: 120000}); thumbs.set(id, g); el.classList.remove("loading"); el.querySelector(".noimg")?.remove();
+      if ((g.items || []).length) loadThumb(el); else el.insertAdjacentHTML("beforeend", `<span class="noimg">${ic("img")} no verified image found</span>`);
+    } catch { el.classList.remove("loading"); }
+  });
+}
+function bindCards(root) { $$("[data-thumb]", root).forEach(el => thumbObs.observe(el)); }
+document.addEventListener("click", async e => {
+  const fav = e.target.closest("[data-fav]"), cmp = e.target.closest("[data-cmp]"), card = e.target.closest("[data-niche]");
+  if (fav) { e.stopPropagation(); try { await api(`/niches/${fav.dataset.fav}/favorite`, {method: "POST", body: {on: true}}); toast("Saved to favorites"); } catch (x) { toast(x.message, true); } return; }
+  if (cmp) { e.stopPropagation(); const s = new Set(LS.get("compare", [])); s.add(cmp.dataset.cmp); LS.set("compare", [...s].slice(-5)); toast(`Added to comparison (${Math.min(s.size, 5)}/5)`); return; }
+  if (card && !e.target.closest("a")) openNiche(card.dataset.niche);
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-niche]")) openNiche(e.target.dataset.niche); });
+
+/* ---------- generic niche list page with filters ---------- */
+const SORTS = [["opportunity","Opportunity"],["demand","Demand"],["competition","Competition"],["growth","Growth"],["confidence","Confidence"],["momentum","Momentum"],["competitors","Competitors"],["first_seen","Newest"],["updated_at","Updated"],["evergreen","Evergreen"],["name","Name"]];
+const PRODUCTS = [["","All products"],["tshirt","T-shirt"],["hoodie","Hoodie"],["sweatshirt","Sweatshirt"],["mug","Mug"],["sticker","Sticker"],["poster","Poster"],["tote_bag","Tote bag"],["phone_case","Phone case"],["coloring_book","Coloring book"],["notebook","Notebook"],["journal","Journal"],["planner","Planner"],["activity_book","Activity book"],["ebook","Ebook"],["printable","Printable"],["svg","SVG / design"]];
+async function nicheList(view, opts) {
+  const f = Object.assign({sort: "opportunity", order: "desc", limit: 48, offset: 0}, opts.preset || {}, LS.get("f." + opts.key, {}));
+  const layout = LS.get("layout", "grid");
+  view.innerHTML = header(opts.crumb || "Research", opts.title, opts.sub, `<div class="seg"><button data-lay="grid" class="${layout === "grid" ? "on" : ""}">${ic("grid")}</button><button data-lay="table" class="${layout === "table" ? "on" : ""}">${ic("list")}</button></div><button class="btn" id="exp">${ic("down")}${t("Export")}</button>`) +
+  `<div class="split"><aside class="card filters" id="flt">
+    <h4>${t("Filters")}<button class="btn sm" id="frs">${t("Reset")}</button></h4>
+    <label class="field">${t("Search")}<input class="in" id="fq" value="${esc(f.q || "")}" placeholder="dog, nurse, fishing…"></label>
+    <label class="field">${t("Product")}<select class="in" id="fp">${PRODUCTS.map(p => `<option value="${p[0]}" ${(f.product_types || [])[0] === p[0] ? "selected" : ""}>${esc(p[1])}</option>`).join("")}</select></label>
+    <label class="field">${t("Sort by")}<select class="in" id="fs">${SORTS.map(s => `<option value="${s[0]}" ${f.sort === s[0] ? "selected" : ""}>${esc(t(s[1]))}</option>`).join("")}</select></label>
+    <label class="field">Min ${t("Opportunity")}: <b id="vo">${f.opportunity_min || 0}</b><input type="range" id="fo" min="0" max="100" step="5" value="${f.opportunity_min || 0}"></label>
+    <label class="field">Max ${t("Competition")}: <b id="vc">${f.competition_max ?? 100}</b><input type="range" id="fc" min="0" max="100" step="5" value="${f.competition_max ?? 100}"></label>
+    <div class="field">${t("Risk")}<div class="chips">${[["none","None"],["low","Low"],["medium","Medium"],["high","High"]].map(r => `<button class="chip ${(f.risk_levels || []).includes(r[0]) ? "on" : ""}" data-rk="${r[0]}">${r[1]}</button>`).join("")}</div></div>
+    <div class="field">Trend<div class="chips">${["emerging","growing","peak","stable","declining","seasonal"].map(r => `<button class="chip ${(f.trend_phases || []).includes(r) ? "on" : ""}" data-tp="${r}">${label(r)}</button>`).join("")}</div></div>
+    <label class="field" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="fu" ${f.include_unknown ? "checked" : ""}> Include unscored niches</label>
+    <label class="field">Discovered within<select class="in" id="ff"><option value="">Any time</option>${[[1,"Today"],[7,"This week"],[30,"This month"],[365,"This year"]].map(d => `<option value="${d[0]}" ${f.fresh_days == d[0] ? "selected" : ""}>${t(d[1])}</option>`).join("")}</select></label>
+    <button class="btn" id="fsave">${ic("bookmark")}Save filter preset</button><div id="presets" class="chips"></div>
+  </aside><section><div class="note" id="cnt" style="margin-bottom:10px"></div><div id="res">${skel()}</div><div id="more" style="text-align:center;margin-top:16px"></div></section></div>`;
+  const apply = () => { LS.set("f." + opts.key, Object.fromEntries(Object.entries(f).filter(([k]) => !["limit","offset"].includes(k)))); f.offset = 0; load(); };
+  const deb = (fn, ms = 350) => { let h; return () => { clearTimeout(h); h = setTimeout(fn, ms); }; };
+  $("#fq").oninput = deb(() => { f.q = $("#fq").value.trim() || undefined; apply(); });
+  $("#fp").onchange = () => { f.product_types = $("#fp").value ? [$("#fp").value] : []; apply(); };
+  $("#fs").onchange = () => { f.sort = $("#fs").value; f.order = f.sort === "name" ? "asc" : "desc"; apply(); };
+  $("#fo").oninput = () => { $("#vo").textContent = $("#fo").value; }; $("#fo").onchange = () => { f.opportunity_min = +$("#fo").value || undefined; apply(); };
+  $("#fc").oninput = () => { $("#vc").textContent = $("#fc").value; }; $("#fc").onchange = () => { f.competition_max = +$("#fc").value < 100 ? +$("#fc").value : undefined; apply(); };
+  $("#fu").onchange = () => { f.include_unknown = $("#fu").checked; apply(); };
+  $("#ff").onchange = () => { f.fresh_days = +$("#ff").value || undefined; apply(); };
+  $$("[data-rk]").forEach(b => b.onclick = () => { b.classList.toggle("on"); f.risk_levels = $$("[data-rk].on").map(x => x.dataset.rk); apply(); });
+  $$("[data-tp]").forEach(b => b.onclick = () => { b.classList.toggle("on"); f.trend_phases = $$("[data-tp].on").map(x => x.dataset.tp); apply(); });
+  $("#frs").onclick = () => { LS.set("f." + opts.key, {}); route(); };
+  $$("[data-lay]").forEach(b => b.onclick = () => { LS.set("layout", b.dataset.lay); route(); });
+  const presets = () => { const ps = LS.get("presets", {}); $("#presets").innerHTML = Object.keys(ps).map(k => `<button class="chip" data-ps="${esc(k)}">${esc(k)}</button>`).join(""); $$("[data-ps]").forEach(b => b.onclick = () => { LS.set("f." + opts.key, ps[b.dataset.ps]); route(); }); };
+  $("#fsave").onclick = () => { const name = prompt("Preset name"); if (!name) return; const ps = LS.get("presets", {}); ps[name] = Object.fromEntries(Object.entries(f).filter(([k]) => !["limit","offset"].includes(k))); LS.set("presets", ps); presets(); toast("Preset saved"); };
+  presets();
+  $("#exp").onclick = async () => { try { const r = await api("/export", {method: "POST", body: clean(f)}); toast("Export created"); if (r.file || r.filename) location.href = `${apiBase()}/api/market/exports/${encodeURIComponent(r.file || r.filename)}`; } catch (e) { toast(e.message, true); } };
+  let items = [];
+  async function load(append = false) {
+    if (!append) $("#res").innerHTML = skel();
+    try {
+      const r = await api("/niches/search", {method: "POST", body: clean(f)});
+      items = append ? items.concat(r.items) : r.items;
+      $("#cnt").textContent = `${nf(r.total ?? items.length)} niches · showing ${nf(items.length)}`;
+      if (!items.length) { $("#res").innerHTML = `<div class="card">${empty(t("No results"), opts.emptyText || "No stored niche matches these filters. Run keyword research or automatic discovery to collect more evidence.", "search", `<p><a class="btn pri" href="#keyword">${ic("key")}${t("Start research")}</a></p>`)}</div>`; $("#more").innerHTML = ""; return; }
+      $("#res").innerHTML = LS.get("layout", "grid") === "table" ? nicheTable(items) : `<div class="ngrid">${items.map(nicheCard).join("")}</div>`;
+      bindCards($("#res"));
+      $("#more").innerHTML = (r.total ?? 0) > items.length ? `<button class="btn" id="mb">Load more</button>` : "";
+      if ($("#mb")) $("#mb").onclick = () => { f.offset = items.length; load(true); };
+    } catch (e) { $("#res").innerHTML = errBox(e, true); }
+  }
+  load();
+}
+function clean(o) { return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "" && !(Array.isArray(v) && !v.length))); }
+function nicheTable(items) {
+  return `<div class="card tw"><table class="t"><thead><tr><th>Niche</th><th>Products</th><th class="num">${t("Opportunity")}</th><th class="num">${t("Demand")}</th><th class="num">${t("Competition")}</th><th class="num">Listings</th><th>Trend</th><th>${t("Risk")}</th><th>Updated</th></tr></thead><tbody>
+  ${items.map(n => `<tr class="click" data-niche="${esc(n.id)}"><td><b><bdi>${esc(n.name)}</bdi></b></td><td>${esc((n.product_types || []).slice(0, 2).map(label).join(", "))}</td><td class="num"><span class="pill ${tone(n.opportunity)}">${nf(n.opportunity)}</span></td><td class="num">${nf(n.demand)}</td><td class="num">${nf(n.competition)}</td><td class="num">${nf(n.competitor_count)}</td><td>${esc(label(n.trend_phase || n.trend_direction || ""))}</td><td>${riskPill(n.risk_level)}</td><td>${ago(n.updated_at)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ---------- research jobs (keyword + discovery) with live progress ---------- */
+const PERIODS = [["today","Today"],["week","This week"],["month","This month"],["year","This year"],["custom","Custom"]];
+function researchForm(mode) {
+  const kw = mode === "keyword";
+  return `<div class="card pad" id="rf"><div class="grid ${kw ? "g4" : "g3"}" style="align-items:end">
+    ${kw ? `<label class="field" style="grid-column:span 2">Keywords (one per line or comma separated)<textarea class="in" id="seeds" rows="2" style="min-height:44px" placeholder="dog love, cat mom, fishing dad">${esc(LS.get("lastSeeds", ""))}</textarea></label>` : ""}
+    <label class="field">${t("Product")}<select class="in" id="tx" multiple size="1" style="height:40px">${PRODUCTS.slice(1).map(p => `<option value="${p[0]}" ${["tshirt"].includes(p[0]) ? "selected" : ""}>${esc(p[1])}</option>`).join("")}</select></label>
+    <label class="field">Depth<select class="in" id="depth"><option value="quick">Quick (≈3 min)</option><option value="standard" selected>Standard (≈8 min)</option><option value="deep">Deep (≈20 min)</option></select></label>
+    <label class="field">${t("Country")}<select class="in" id="rg">${["US","GB","CA","AU","DE","FR","ES","IT","MA","AE","SA"].map(c => `<option>${c}</option>`).join("")}</select></label>
+    <label class="field">Language<select class="in" id="lg"><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select></label>
+  </div>
+  <div class="bar" style="margin-top:14px;justify-content:space-between"><div><div class="field">${t("Period")}</div><div class="chips" id="per">${PERIODS.map((p, i) => `<button class="chip ${p[0] === (kw ? "month" : "week") ? "on" : ""}" data-per="${p[0]}">${t(p[1])}</button>`).join("")}</div>
+    <div class="bar" id="custom" style="display:none;margin-top:8px"><input type="date" class="in" id="d1"><input type="date" class="in" id="d2"></div></div>
+    <button class="btn pri" id="go">${ic("play")}${t("Start research")}</button></div>
+  <p class="note" style="margin:12px 0 0">RAMO searches its working sources (public APIs, feeds, Agent Reach: Reddit, YouTube, Facebook pages, Bilibili, V2EX, LinkedIn, GitHub, web search), checks risk databases and stores only evidence-backed niches. Nothing is simulated.</p></div>
+  <div id="job" style="margin-top:16px"></div><div id="jobres" style="margin-top:16px"></div>`;
+}
+function bindResearch(mode) {
+  let per = mode === "keyword" ? "month" : "week";
+  $$("[data-per]").forEach(b => b.onclick = () => { $$("[data-per]").forEach(x => x.classList.remove("on")); b.classList.add("on"); per = b.dataset.per; $("#custom").style.display = per === "custom" ? "flex" : "none"; });
+  $("#tx").onfocus = () => { $("#tx").size = 8; $("#tx").style.height = "auto"; }; $("#tx").onblur = () => { $("#tx").size = 1; $("#tx").style.height = "40px"; };
+  $("#go").onclick = async () => {
+    const seeds = mode === "keyword" ? $("#seeds").value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).slice(0, 20) : [];
+    if (mode === "keyword" && !seeds.length) { toast("Enter at least one keyword", true); return; }
+    if (mode === "keyword") LS.set("lastSeeds", seeds.join(", "));
+    const depth = $("#depth").value, period = per === "custom" ? {preset: "custom", from: $("#d1").value || null, to: $("#d2").value || null} : {preset: per};
+    const body = {mode, seeds, taxonomy: $$("#tx option:checked").map(o => o.value), regions: [$("#rg").value], languages: [$("#lg").value], period,
+      depth: depth === "quick" ? 0 : depth === "deep" ? 2 : 1, time_budget_min: depth === "quick" ? 3 : depth === "deep" ? 20 : 8, max_niches: depth === "deep" ? 300 : 80};
+    $("#go").disabled = true;
+    try { const j = await api("/jobs", {method: "POST", body}); LS.set("activeJob", j.id); toast("Research job started in RAMO"); watchJob(j.id); }
+    catch (e) { $("#job").innerHTML = errBox(e); } finally { $("#go").disabled = false; }
+  };
+  const active = LS.get("activeJob", null); if (active) watchJob(active, true);
+}
+let jobTimer = null;
+async function watchJob(id, quiet = false) {
+  clearTimeout(jobTimer);
+  const box = $("#job"); if (!box) return;
+  let j;
+  try { j = await api(`/jobs/${id}`); } catch (e) { if (!quiet) box.innerHTML = errBox(e); return; }
+  const c = j.counters || {}, run = ["running", "queued"].includes(j.status);
+  box.innerHTML = `<div class="card pad"><div class="bar" style="justify-content:space-between"><div><h3>${esc(j.name)}</h3><div class="note">${esc(label(j.status))} · started ${ago(j.started_at || j.created_at)} · ${nf(j.elapsed_s || j.used_seconds)} s</div></div>
+   <div class="bar">${run ? `<button class="btn sm" data-jc="pause">${ic("pause")}Pause</button><button class="btn sm" data-jc="cancel">${ic("x")}Cancel</button>` : j.status === "paused" ? `<button class="btn sm" data-jc="resume">${ic("play")}Resume</button>` : ""}</div></div>
+   <div class="prog" style="margin:12px 0"><i style="width:${Math.round((j.progress || 0) * 100)}%"></i></div>
+   <div class="counters"><span>Sources checked <b>${nf(c.sources_checked)}</b></span><span>Sources OK <b>${nf(c.sources_successful)}/${nf(c.sources_attempted)}</b></span><span>Dated items <b>${nf(c.dated_items)}</b></span><span>Niches found <b>${nf(c.discovered)}</b></span><span>Analyzed <b>${nf(c.analyzed)}</b></span><span>Candidates <b>${nf(c.candidates)}</b></span><span>Verified <b>${nf(c.verified)}</b></span><span>Evidence <b>${nf(c.evidence_verified)}</b></span>${c.categories_without_coverage ? `<span class="pill y">${c.categories_without_coverage} product group(s) without a listing source</span>` : ""}</div>
+   ${j.error ? `<div class="err" style="margin-top:10px">${esc(j.error)}</div>` : ""}${j.message ? `<p class="note">${esc(j.message)}</p>` : ""}</div>`;
+  $$("[data-jc]", box).forEach(b => b.onclick = async () => { try { await api(`/jobs/${id}/${b.dataset.jc}`, {method: "POST", body: {}}); watchJob(id); } catch (e) { toast(e.message, true); } });
+  showJobResults(id, j);
+  if (run) jobTimer = setTimeout(() => watchJob(id, true), 3000); else if (!quiet) toast(`Research ${j.status}`);
+}
+async function showJobResults(id, j) {
+  const el = $("#jobres"); if (!el) return;
+  try {
+    const [n, r] = await Promise.all([api("/niches/search", {method: "POST", body: {job_id: id, include_unknown: true, limit: 60, sort: "opportunity"}}), api(`/jobs/${id}/results`)]);
+    const cands = (r.results || []).filter(x => x.state === "candidate");
+    el.innerHTML = `<div class="ph"><div><h1 style="font-size:19px">Results for this research</h1><p>${nf(n.total)} stored niches · ${nf(cands.length)} unverified candidates</p></div></div>
+    ${n.items.length ? `<div class="ngrid">${n.items.map(nicheCard).join("")}</div>` : `<div class="card">${empty(["running","queued"].includes(j.status) ? "Collecting evidence…" : "No verified niche yet", ["running","queued"].includes(j.status) ? "Results appear here as RAMO stores them." : (r.diagnosis?.message || r.note || "RAMO did not find enough independent evidence to store a niche. Candidates below are unverified."), "radar")}</div>`}
+    ${cands.length ? `<div class="card" style="margin-top:16px"><div class="pad"><h3>Promising candidates (unverified)</h3><p class="sub">Repeated phrases that did not meet the evidence threshold. Not stored as niches.</p></div><div class="tw"><table class="t"><thead><tr><th>Phrase</th><th>Category</th><th class="num">Items</th><th>Sources</th><th>Why not verified</th></tr></thead><tbody>${cands.slice(0, 40).map(x => `<tr><td><b>${esc(x.label)}</b>${(x.examples || []).slice(0, 2).map(e => `<div class="note"><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc((e.title || "").slice(0, 70))}</a></div>`).join("")}</td><td>${esc(label(x.category))}</td><td class="num">${nf(x.item_count)}</td><td>${esc((x.sources || []).join(", "))}</td><td class="note">${esc(x.reason)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
+    bindCards(el);
+  } catch (e) { el.innerHTML = errBox(e); }
+}
+
+/* ---------- niche detail drawer ---------- */
+async function openNiche(id) {
+  const dr = $("#drawer"); $("#ov").classList.add("on"); dr.classList.add("on");
+  dr.innerHTML = `<div class="dh"><div style="flex:1"><div class="sk" style="height:26px;width:40%"></div></div><button class="ibtn" data-close>${ic("x")}</button></div><div class="db">${skel(3, 140)}</div>`;
+  let n;
+  try { n = await api(`/niches/${id}`); } catch (e) { dr.querySelector(".db").innerHTML = errBox(e); return; }
+  const tabs = ["Overview", "Gallery", "References", "Competitors", "Evidence", "Risk", "Sub-niches"];
+  dr.innerHTML = `<div class="dh"><div style="flex:1"><div class="crumb">${esc((n.product_types || []).map(label).join(" · ") || "Niche")}</div><h2><bdi>${esc(n.name)}</bdi></h2>
+    <div class="meta" style="margin-top:8px">${n.status === "analyzed" ? `<span class="pill g">Verified evidence</span>` : `<span class="pill">${esc(label(n.status))}</span>`}${riskPill(n.database_risk?.level || n.risk_level)}<span class="pill">${esc(n.assessment?.classification || "")}</span><span class="pill">First seen by RAMO ${dt(n.first_seen_by_ramo_at)}</span>${n.first_published_at ? `<span class="pill b">Earliest evidence ${dt(n.first_published_at)}</span>` : ""}</div></div>
+    <div class="bar"><button class="btn sm" data-fav="${esc(n.id)}">${ic("star")}${n.favorite ? "Saved" : t("Save")}</button><button class="btn sm" data-cmp="${esc(n.id)}">${ic("cols")}Compare</button><button class="ibtn" data-close>${ic("x")}</button></div></div>
+    <div class="db"><div class="tabs">${tabs.map((x, i) => `<button class="${i ? "" : "on"}" data-tab="${x}">${t(x)}</button>`).join("")}</div><div id="tabc"></div></div>`;
+  const show = name => { $$("[data-tab]", dr).forEach(b => b.classList.toggle("on", b.dataset.tab === name)); TABS[name](n, $("#tabc")); };
+  $$("[data-tab]", dr).forEach(b => b.onclick = () => show(b.dataset.tab));
+  show("Overview");
+}
+function closeDrawer() { $("#drawer").classList.remove("on"); $("#ov").classList.remove("on"); }
+document.addEventListener("click", e => { if (e.target.closest("[data-close]") || e.target.id === "ov") closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if ($("#lb").classList.contains("on")) $("#lb").classList.remove("on"); else closeDrawer(); } });
+const SC = [["opportunity","Opportunity",true],["demand","Demand",true],["popularity","Popularity",true],["growth","Growth",true],["competition","Competition",false],["saturation","Saturation",false],["evergreen","Evergreen",true]];
+const TABS = {
+  Overview(n, el) {
+    const s = n.scores || {}, ca = n.competitor_analysis || {};
+    el.innerHTML = `<div class="grid g2"><div class="card pad"><h3>Scores</h3><p class="sub">Each score shows how it was calculated. “—” means not enough evidence.</p>
+      ${SC.map(([k, l, good]) => { const v = n[k]; const m = s[k]?.method; return `<div class="score-row"><div><b>${t(l)}</b>${m ? `<small>${esc(m.slice(0, 90))}</small>` : ""}</div>${meter(v)}<span class="pill ${tone(v, good)}">${nf(v)}</span></div>`; }).join("")}
+      <div class="score-row"><div><b>${t("Confidence")}</b></div>${meter((n.confidence || 0) * 100)}<span class="pill">${n.confidence != null ? Math.round(n.confidence * 100) + "%" : "—"}</span></div></div>
+     <div class="grid"><div class="card pad"><h3>${t("Trend")}</h3>${line((n.history || []).map(h => [h.created_at * 1000, h.opportunity]))}</div>
+      <div class="card pad"><h3>Market snapshot</h3><div class="grid g2"><div><div class="note">Observed listings</div><b>${nf(ca.count ?? n.competitor_count)}</b></div><div><div class="note">Distinct sellers</div><b>${nf(ca.sellers)}</b></div>
+        <div><div class="note">Price range</div><b>${n.price_min != null ? `${nf(n.price_min, 2)}–${nf(n.price_max, 2)} ${esc(n.currency || "")}` : "—"}</b></div><div><div class="note">Median price</div><b>${nf(n.price_median, 2)}</b></div>
+        <div><div class="note">Sources</div><b>${esc((n.platforms || []).slice(0, 4).join(", ") || "—")}</b></div><div><div class="note">Trend phase</div><b>${esc(label(n.trend_phase))}</b></div></div></div></div></div>
+     <div class="card pad" style="margin-top:16px"><h3>Assessment</h3><p>${esc(n.assessment?.explanation || n.description || "No narrative assessment stored.")}</p>
+      ${(n.dataset_events || n.events || []).length ? `<h3 style="margin-top:12px">Related events</h3><div class="meta">${(n.dataset_events || n.events).slice(0, 8).map(e => `<span class="pill b">${esc(e.event_name || e.name)} ${esc(e.start_date || e.event_date || "")}</span>`).join("")}</div>` : ""}</div>`;
+  },
+  async Gallery(n, el) {
+    el.innerHTML = `<p class="note">Collecting verified images from reviewed sources (can take up to a minute the first time)…</p><div class="gal">${Array.from({length: 10}, () => `<div class="card"><div class="sk" style="aspect-ratio:1"></div></div>`).join("")}</div>`;
+    try {
+      const g = await api(`/niches/${n.id}/gallery`, {timeout: 120000}); const items = g.items || [];
+      const kinds = [...new Set(items.map(i => i.kind || "product_example"))];
+      el.innerHTML = `<div class="bar" style="justify-content:space-between;margin-bottom:12px"><p class="note" style="margin:0"><b>${items.length}</b> of 10 real images verified. ${items.length < 10 ? "Fewer than ten valid, relevant images were available from permitted sources — no filler is added." : ""}</p>
+        <div class="bar"><div class="chips">${["all", ...kinds].map(k => `<button class="chip ${k === "all" ? "on" : ""}" data-gk="${k}">${esc(label(k))}</button>`).join("")}</div><button class="btn sm" id="gref">${ic("refresh")}Re-collect</button></div></div>
+        ${items.length ? gallerySections(n, items) : ""}${false ? `<div class="gal">${items.map((i, x) => `<div class="card gi" data-gi="${x}" data-kind="${esc(i.kind || "product_example")}"><div class="im"><img loading="lazy" src="${imgUrl(n.id, i.id)}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b><span class="pill ${i.kind === "inspiration" ? "" : "g"}">${esc(label(i.kind || "product_example"))}</span> <span class="note">${esc(i.source_name || "")}</span></div></div>`).join("")}</div>` : empty("No verified images yet", "No permitted source returned a relevant, valid image for this niche. " + (g.errors || []).slice(0, 2).join(" · "), "img")}`;
+      $$("[data-gk]", el).forEach(b => b.onclick = () => { $$("[data-gk]", el).forEach(x => x.classList.remove("on")); b.classList.add("on"); $$("[data-gi]", el).forEach(g => g.style.display = b.dataset.gk === "all" || g.dataset.kind === b.dataset.gk ? "" : "none"); });
+      $$("[data-gi]", el).forEach(g => { g.onclick = () => lightbox(n, items, +g.dataset.gi); g.querySelector("img").addEventListener("error", () => { g.hidden = true; }); });
+      $("#gref").onclick = async () => { el.innerHTML = `<div class="sk" style="height:300px"></div>`; await api(`/niches/${n.id}/gallery?refresh=true`, {timeout: 150000}).catch(e => toast(e.message, true)); TABS.Gallery(n, el); };
+    } catch (e) { el.innerHTML = errBox(e); }
+  },
+  async References(n, el) {
+    el.innerHTML = skel(2, 80);
+    try {
+      const r = await api(`/intelligence/references/${n.id}`, {timeout: 90000}); const items = r.items || [];
+      el.innerHTML = items.length ? `<div class="grid">${items.map(i => `<div class="card pad"><div class="bar" style="justify-content:space-between"><a href="${esc(i.url)}" target="_blank" rel="noopener"><b>${esc(i.title)}</b> ${ic("ext")}</a><span class="note">${esc(new URL(i.url).hostname)}</span></div><p class="note" style="margin:6px 0 0">${esc((i.text || i.snippet || "").slice(0, 260))}</p><div class="meta" style="margin-top:8px">${i.published_at ? `<span class="pill">Published ${dt(i.published_at)}</span>` : ""}<span class="pill">Collected ${dt(i.collected_at || i.retrieved_at || nowMs())}</span></div></div>`).join("")}</div>`
+        : empty("No references found", r.note || "Public search returned no relevant references.", "ext");
+    } catch (e) { el.innerHTML = errBox(e); }
+  },
+  Competitors(n, el) {
+    const c = n.competitors || [];
+    const prices = c.map(x => x.price).filter(x => x != null);
+    el.innerHTML = c.length ? `<div class="grid g3" style="margin-bottom:16px"><div class="card kpi"><div class="lbl">Observed listings</div><div class="val">${nf(c.length)}</div></div><div class="card kpi"><div class="lbl">Price range</div><div class="val">${prices.length ? nf(Math.min(...prices), 2) + "–" + nf(Math.max(...prices), 2) : "—"}</div></div><div class="card kpi"><div class="lbl">Top sellers</div><div class="val" style="font-size:15px">${esc((n.competitor_analysis?.top_sellers || []).slice(0, 3).map(s => s[0]).join(", ") || "—")}</div></div></div>
+      <div class="card tw"><table class="t"><thead><tr><th>Listing</th><th>Platform</th><th>Seller</th><th class="num">Price</th><th class="num">Rating</th><th>Released</th></tr></thead><tbody>${c.slice(0, 80).map(x => `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></td><td>${esc(x.platform)}</td><td>${esc(x.seller || "—")}</td><td class="num">${x.price != null ? nf(x.price, 2) + " " + esc(x.currency || "") : "—"}</td><td class="num">${x.rating != null ? nf(x.rating, 1) + (x.rating_count ? ` (${nf(x.rating_count)})` : "") : "—"}</td><td>${esc(x.released_at || "—")}</td></tr>`).join("")}</tbody></table></div><p class="note">Observed public listings only. No sales or revenue figures are estimated.</p>`
+      : empty("No competitor listings observed", "RAMO's working sources did not return listings for this niche.", "users");
+  },
+  Evidence(n, el) {
+    const o = n.observations || [];
+    el.innerHTML = o.length ? `<div class="card tw"><table class="t"><thead><tr><th>Source</th><th>Kind</th><th>Evidence</th><th>Date</th></tr></thead><tbody>${o.slice(0, 100).map(x => { const p = x.payload || {}; return `<tr><td>${esc(x.source_id)}</td><td>${esc(label(x.kind))}</td><td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(p.title || x.url).slice(0, 110)}</a>` : esc(p.title || "")}<div class="note">${esc(p.interpretation || "")}</div></td><td>${dt(p.published_at || x.collected_at || x.created_at)}</td></tr>`; }).join("")}</tbody></table></div>` : empty("No evidence stored", "This niche has no stored observations yet.", "list");
+  },
+  Risk(n, el) {
+    const r = n.database_risk || {}, f = r.findings || [];
+    el.innerHTML = `<div class="card pad" style="margin-bottom:14px"><div class="bar" style="justify-content:space-between"><h3>${riskPill(r.level || n.risk_level)}</h3><span class="note">No match never means legally safe. Records are scoped by jurisdiction, status and Nice class.</span></div>${r.explanation ? `<p>${esc(r.explanation)}</p>` : ""}</div>
+      ${f.length ? riskTable(f) : empty("No database match", "No record in Confirmed Restrictions or Maybe Risk matched this phrase.", "shield")}
+      ${(n.risks || []).length ? `<div class="card pad" style="margin-top:14px"><h3>Policy and rule checks</h3>${n.risks.map(x => `<div class="score-row"><b>${esc(x.term || x.rule || "")}</b><span class="note">${esc(x.reason || x.explanation || "")}</span><span class="pill y">${esc(x.severity || x.level || "")}</span></div>`).join("")}</div>` : ""}`;
+  },
+  "Sub-niches"(n, el) {
+    const c = [...(n.children || []), ...(n.related || [])];
+    el.innerHTML = c.length ? `<div class="card tw"><table class="t"><thead><tr><th>Niche</th><th class="num">${t("Opportunity")}</th><th>${t("Risk")}</th></tr></thead><tbody>${c.map(x => `<tr class="click" data-niche="${esc(x.id)}"><td><b>${esc(x.name)}</b></td><td class="num">${nf(x.opportunity)}</td><td>${riskPill(x.risk_level)}</td></tr>`).join("")}</tbody></table></div>` : empty("No sub-niches stored", "Deep research expands verified niches into sub-niches.", "cross");
+  },
+};
+function gallerySections(n, items) {
+  const card = (i) => { const x = items.indexOf(i); return `<div class="card gi" data-gi="${x}" data-kind="${esc(i.kind || "product_example")}"><div class="im"><img loading="lazy" src="${imgUrl(n.id, i.id)}" alt="${esc(i.title || i.alt || "")}"></div><div class="cap"><b>${esc(i.title || i.alt || "Untitled")}</b>${i.price != null ? `<span class="pill g">${nf(i.price, 2)} ${esc(i.currency || "")}</span> ` : ""}<span class="note">${esc(i.marketplace || i.source_name || "")}</span>${i.source_url ? ` · <a href="${esc(i.source_url)}" target="_blank" rel="noopener">view</a>` : ""}</div></div>`; };
+  const prod = items.filter(i => i.kind === "product_example"), insp = items.filter(i => i.kind !== "product_example");
+  return `<h3 style="margin:6px 0 10px">Actual products and designs <span class="pill ${prod.length >= 10 ? "g" : "y"}">${prod.length}/10</span></h3>
+    ${prod.length ? `<div class="gal">${prod.map(card).join("")}</div>` : `<div class="card">${empty("No product examples yet", "Real listing photos come from marketplace APIs. Configure Etsy in Settings → API Manager to collect T-shirt, hoodie and book product images.", "box", `<p><a class="btn" href="#apis">${ic("key")}Open API Manager</a></p>`)}</div>`}
+    <h3 style="margin:22px 0 10px">Visual inspiration <span class="pill">${insp.length}</span></h3><p class="note">Openly licensed photos related to the theme. Not product examples and not counted as competition.</p>
+    ${insp.length ? `<div class="gal">${insp.map(card).join("")}</div>` : ""}`;
+}
+function riskTable(f) {
+  return `<div class="card tw"><table class="t"><thead><tr><th>Record</th><th>Database</th><th>${t("Country")}</th><th>${t("Status")}</th><th>Classes</th><th>Owner</th><th>Evidence</th></tr></thead><tbody>${f.slice(0, 60).map(x => { const e = x.evidence || x; return `<tr><td><b>${esc(e.term)}</b><div class="note">${esc(e.application_number || e.record_id || "")}</div></td><td><span class="pill ${x.kind === "confirmed" ? "r" : "y"}">${x.kind === "confirmed" ? "Confirmed" : "Maybe"}</span></td><td>${esc(e.jurisdiction || e.country)}</td><td>${esc(label(e.registration_status || e.risk_category))}</td><td>${esc([].concat(e.nice_classification || e.product_category || []).join(", ") || "—")}</td><td>${esc(e.trademark_owner || e.potential_rights_holder || "—")}</td><td>${e.source_url ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener">Source ${ic("ext")}</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function lightbox(n, items, i) {
+  const lb = $("#lb"); lb.classList.add("on");
+  const draw = () => { const it = items[i]; lb.innerHTML = `<button class="ibtn x" data-lbx>${ic("x")}</button><button class="lbn prev" data-lbp>‹</button><img id="lbi" src="${imgUrl(n.id, it.id)}" alt="${esc(it.title || "")}"><button class="lbn next" data-lbn>›</button>
+    <p><b>${esc(it.title || it.alt || "")}</b> · ${esc(label(it.kind || "product_example"))}${it.relevance != null ? ` · relevance ${Math.round(it.relevance * 100)}%` : ""}<br>${esc(it.license || "Rights remain with the owner")}${it.creator ? " · " + esc(it.creator) : ""} · ${esc(it.source_name || "")} · ${it.source_url ? `<a href="${esc(it.source_url)}" target="_blank" rel="noopener">source page</a>` : ""} · ${i + 1}/${items.length}</p>`;
+    $("#lbi").onclick = e => e.target.classList.toggle("z"); };
+  lb.onclick = e => { if (e.target.closest("[data-lbx]") || e.target === lb) lb.classList.remove("on"); if (e.target.closest("[data-lbp]")) { i = (i - 1 + items.length) % items.length; draw(); } if (e.target.closest("[data-lbn]")) { i = (i + 1) % items.length; draw(); } };
+  draw();
+}
+
+/* ---------- pages ---------- */
+const PAGES = {
+  apis: v => apiManager(v),
+  async dashboard(v) {
+    v.innerHTML = header("Research", "Dashboard", "Live state of your local RAMO Market research engine.", `<a class="btn pri" href="#keyword">${ic("key")}${t("Start research")}</a><a class="btn" href="#discovery">${ic("radar")}Discover</a>`) +
+      `<div class="grid g4" id="kpis">${Array.from({length: 8}, () => `<div class="card kpi"><div class="sk" style="height:58px"></div></div>`).join("")}</div>
+      <div class="grid g2" style="margin-top:16px"><div class="card pad"><h3>Niche discovery history</h3><p class="sub">Niches first stored by RAMO per month</p><div id="c1"></div></div><div class="card pad"><h3>Opportunity distribution</h3><p class="sub">Scored niches by opportunity band</p><div id="c2"></div></div></div>
+      <div class="grid g3" style="margin-top:16px"><div class="card pad"><h3>Product categories</h3><div id="c3"></div></div><div class="card pad"><h3>Risk distribution</h3><div id="c4"></div></div><div class="card pad"><h3>Competition distribution</h3><div id="c5"></div></div></div>
+      <div class="grid g2" style="margin-top:16px"><div class="card pad"><div class="bar" style="justify-content:space-between"><h3>Top opportunities</h3><a href="#opportunity">See all</a></div><div id="top"></div></div><div class="card pad"><div class="bar" style="justify-content:space-between"><h3>${t("Upcoming events")}</h3><a href="#calendar">Calendar</a></div><div id="ev"></div></div></div>
+      <div class="grid g2" style="margin-top:16px"><div class="card pad"><h3>Early trends</h3><div id="tr"></div></div><div class="card pad"><div class="bar" style="justify-content:space-between"><h3>${t("Research jobs")}</h3><a href="#history">History</a></div><div id="jobs"></div></div></div>`;
+    try {
+      const [o, all, up, tr] = await Promise.all([api("/overview"), api("/niches/search", {method: "POST", body: {limit: 500, include_unknown: true, sort: "first_seen"}}), api("/seasonal/upcoming").catch(() => ({upcoming: []})), api("/trends").catch(() => ({}))]);
+      const s = o.stats || {}, items = all.items || [], srcOk = (await api("/sources").catch(() => ({sources: []}))).sources.filter(x => x.status === "ok").length;
+      const db = await api("/intelligence/stats", {timeout: 30000}).catch(() => null);
+      const k = [["Stored niches", s.total, "explore", "all research records"], ["Verified niches", s.analyzed, "shield", "with analyzed evidence"], ["Early trends", s.early_trends, "spark", "emerging signals"], ["High-risk niches", s.high_risk, "alert", "need review"],
+        ["Observed listings", s.competitors, "box", "competitor listings"], ["Evidence items", s.observations, "list", "stored observations"], ["Database records", db ? Object.values(db.counts).reduce((a, b) => a + b, 0) : null, "db", db ? "restrictions, risks, events" : "statistics unavailable"], ["Active sources", srcOk, "source", "healthy research sources"]];
+      $("#kpis").innerHTML = k.map(x => `<div class="card kpi"><div class="lbl">${ic(x[2])}${t(x[0])}</div><div class="val">${nf(x[1])}</div><div class="hint">${esc(x[3])}</div></div>`).join("");
+      const ts = items.map(n => (n.first_seen_by_ramo_at || n.collected_at) * 1000).filter(Boolean), span = ts.length ? (Math.max(...ts) - Math.min(...ts)) / 864e5 : 0;
+      const daily = span < 60, months = {};
+      ts.sort((a, b) => a - b).forEach(x => { const d = new Date(x); const key = daily ? d.toLocaleDateString("en", {month: "short", day: "numeric"}) : d.toLocaleDateString("en", {month: "short", year: "2-digit"}); months[key] = (months[key] || 0) + 1; });
+      $("#c1").innerHTML = bars(Object.entries(months).slice(-14));
+      $("#c1").previousElementSibling.textContent = daily ? "Niches first stored by RAMO per day" : "Niches first stored by RAMO per month";
+      const bands = [["0–20", 0], ["20–40", 0], ["40–60", 0], ["60–80", 0], ["80–100", 0]]; items.forEach(n => { if (n.opportunity != null) bands[Math.min(4, Math.floor(n.opportunity / 20))][1]++; }); $("#c2").innerHTML = bars(bands);
+      const pt = {}; items.forEach(n => (n.product_types || []).forEach(p => pt[p] = (pt[p] || 0) + 1)); $("#c3").innerHTML = donut(Object.entries(pt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([a, b]) => [label(a), b]));
+      const rk = {}; items.forEach(n => { const l = n.risk_level || "unknown"; rk[l] = (rk[l] || 0) + 1; }); $("#c4").innerHTML = donut(Object.entries(rk).map(([a, b]) => [label(a), b]));
+      const cb = [["Low", 0], ["Medium", 0], ["High", 0]]; items.forEach(n => { if (n.competition != null) cb[n.competition < 40 ? 0 : n.competition < 65 ? 1 : 2][1]++; }); $("#c5").innerHTML = donut(cb);
+      const top = items.filter(n => n.opportunity != null).sort((a, b) => b.opportunity - a.opportunity).slice(0, 6);
+      $("#top").innerHTML = top.length ? nicheTable(top) : empty("No scored niches", "Run research to score niches.", "target");
+      const ev = (up.upcoming || []).slice(0, 7);
+      $("#ev").innerHTML = ev.length ? `<div class="tw"><table class="t"><tbody>${ev.map(e => `<tr><td><b>${esc(e.name)}</b><div class="note">${esc(e.region)} · prepare from ${esc(e.production_start || "")}</div></td><td class="num"><span class="pill b">${e.days_until ?? e.days ?? Math.round((new Date(e.event_date) - nowMs()) / 864e5)} days</span></td></tr>`).join("")}</tbody></table></div>` : empty("No upcoming events", "Event data unavailable.", "cal");
+      const early = (tr.early || []).concat(tr.rising || []).slice(0, 6);
+      $("#tr").innerHTML = early.length ? `<div class="tw"><table class="t"><tbody>${early.map(x => `<tr class="click" data-niche="${esc(x.id)}"><td><b>${esc(x.name)}</b></td><td><span class="pill b">${esc(label(x.trend_phase))}</span></td><td class="num">${x.trend_velocity != null ? "×" + nf(x.trend_velocity, 1) : "—"}</td></tr>`).join("")}</tbody></table></div>` : empty("No early trends", "Trends need dated evidence across two periods.", "trend");
+      const jobs = (o.jobs || []).slice(0, 6);
+      $("#jobs").innerHTML = jobs.length ? `<div class="tw"><table class="t"><tbody>${jobs.map(j => `<tr><td><b>${esc(j.name)}</b><div class="note">${ago(j.created_at)}</div></td><td><span class="pill ${j.status === "completed" ? "g" : j.status === "running" ? "b" : j.status === "failed" ? "r" : ""}">${esc(label(j.status))}</span></td><td class="num">${nf(j.counters?.discovered)} niches</td></tr>`).join("")}</tbody></table></div>` : empty("No research yet", "Start a keyword search or automatic discovery.", "radar");
+      bindCards(v);
+    } catch (e) { $("#kpis").innerHTML = `<div style="grid-column:1/-1">${errBox(e, true)}</div>`; }
+  },
+  explorer: v => nicheList(v, {key: "explorer", title: "Niche Explorer", sub: "Every niche stored by RAMO, with real scores, images and risk."}),
+  trending: v => nicheList(v, {key: "trending", title: "Trending Niches", sub: "Niches with growing or peaking dated evidence.", preset: {trend_phases: ["growing", "peak"], sort: "momentum", include_unknown: true}}),
+  emerging: v => nicheList(v, {key: "emerging", title: "Emerging Niches", sub: "Early-phase niches with recent first evidence.", preset: {trend_phases: ["emerging"], sort: "first_seen", include_unknown: true}}),
+  seasonal: v => nicheList(v, {key: "seasonal", crumb: "Opportunities", title: "Seasonal Niches", sub: "Niches linked to recurring events or seasonal patterns.", preset: {seasonal: true, include_unknown: true}}),
+  evergreen: v => nicheList(v, {key: "evergreen", crumb: "Opportunities", title: "Evergreen Niches", sub: "Stable demand across periods.", preset: {sort: "evergreen", evergreen_min: 50}}),
+  bestsellers: v => nicheList(v, {key: "best", title: "Bestseller Research", sub: "Niches ranked by observed demand signals (ratings/engagement proxies — not sales).", preset: {sort: "demand"}}),
+  products: v => nicheList(v, {key: "products", title: "Product Research", sub: "Filter stored niches by product type; open a niche to inspect real listings, prices and images.", preset: {product_types: ["tshirt"], include_unknown: true}}),
+  competitors: v => nicheList(v, {key: "comp", title: "Competitor Research", sub: "Niches with the most observed listings. Open one for the competitor table and price range.", preset: {sort: "competitors", min_competitors: 1}}),
+  opportunity: v => nicheList(v, {key: "opp", crumb: "Opportunities", title: "Opportunity Finder", sub: "High opportunity, lower observed competition, no high risk.", preset: {sort: "opportunity", opportunity_min: 50, competition_max: 60, risk_levels: ["none", "low"]}}),
+  saved: v => nicheList(v, {key: "saved", crumb: "Workspace", title: "Saved Niches", preset: {favorites_only: true, include_unknown: true}, emptyText: "Save niches with the ★ button."}),
+  favorites: v => nicheList(v, {key: "fav", crumb: "Workspace", title: "Favorites", preset: {favorites_only: true, include_unknown: true}, emptyText: "Save niches with the ★ button."}),
+  watchlist: v => nicheList(v, {key: "watch", crumb: "Workspace", title: "Watchlist", sub: "Niches RAMO re-checks on its refresh schedule.", preset: {watched_only: true, include_unknown: true}, emptyText: "No watched niches yet. Watched niches are configured in Market Lab 1."}),
+  keyword(v) { v.innerHTML = header("Research", "Keyword Explorer", "Contextual research: related phrases, sub-niches, evidence, scores and risk for your keywords.") + researchForm("keyword"); bindResearch("keyword"); },
+  discovery(v) { v.innerHTML = header("Research", "Automatic Discovery", "No keyword needed. RAMO scans dated listings and discussions in the chosen period.") + researchForm("discovery"); bindResearch("discovery"); },
+  cross(v) {
+    v.innerHTML = header("Research", "Cross-Niche Research", "Combine audiences, hobbies and occasions, then research the combinations with real evidence.") +
+      `<div class="card pad"><div class="grid g3"><label class="field">Audience / occupation<input class="in" id="xa" value="nurse, teacher, dog mom"></label><label class="field">Hobby / interest<input class="in" id="xb" value="coffee, fishing, reading"></label><label class="field">Occasion (optional)<input class="in" id="xc" value="christmas"></label></div>
+      <div class="bar" style="margin-top:12px;justify-content:space-between"><p class="note" style="margin:0">Combinations are experimental ideas until research finds evidence. They are researched as keywords.</p><button class="btn pri" id="xgo">${ic("cross")}Generate &amp; research</button></div></div><div id="xr" style="margin-top:16px"></div>`;
+    $("#xgo").onclick = async () => {
+      const sp = id => $(id).value.split(",").map(s => s.trim()).filter(Boolean), A = sp("#xa"), B = sp("#xb"), C = sp("#xc");
+      const combos = A.flatMap(a => B.map(b => `${a} ${b}`)).concat(C.length ? A.map(a => `${a} ${C[0]}`) : []).slice(0, 12);
+      const risks = await Promise.all(combos.map(c => api("/intelligence/risk", {method: "POST", body: {text: c}}).catch(() => null)));
+      $("#xr").innerHTML = `<div class="card tw"><table class="t"><thead><tr><th>Combination</th><th>Database risk</th><th></th></tr></thead><tbody>${combos.map((c, i) => `<tr><td><b>${esc(c)}</b></td><td>${riskPill(risks[i]?.level)}</td><td><button class="btn sm" data-xk="${esc(c)}">${ic("key")}Research</button></td></tr>`).join("")}</tbody></table></div>`;
+      $$("[data-xk]").forEach(b => b.onclick = () => { LS.set("lastSeeds", b.dataset.xk); location.hash = "#keyword"; });
+    };
+  },
+  async upcoming(v) {
+    v.innerHTML = header("Opportunities", "Upcoming Events", "Events in the next 120 days with preparation and publication deadlines.") + `<div id="ul">${skel(3, 90)}</div>`;
+    try {
+      const r = await api("/intelligence/databases/events?upcoming=true&limit=500");
+      const rows = (r.rows || []).filter(e => e.start_date >= now().toISOString().slice(0, 10)).sort((a, b) => a.start_date.localeCompare(b.start_date));
+      const seen = new Map(); rows.forEach(e => { const k = e.event_name + e.start_date; seen.has(k) ? seen.get(k).countries.push(e.country) : seen.set(k, {...e, countries: [e.country]}); });
+      const list = [...seen.values()];
+      $("#ul").innerHTML = list.length ? `<div class="card tw"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>${t("Category")}</th><th>Countries</th><th>Design prep</th><th>Publish by</th><th>KDP prep</th><th class="num">Days</th></tr></thead><tbody>${list.map(e => { const d = Math.round((new Date(e.start_date) - now()) / 864e5); return `<tr><td>${dt(e.start_date)}</td><td><b>${esc(e.event_name)}</b>${(e.date_confidence || "").includes("estimate") ? ` <span class="pill y">estimated date</span>` : ""}<div class="note">${esc((e.related_keywords || []).slice(0, 4).join(", "))}</div></td><td>${esc(label(e.category))}</td><td>${esc(e.countries.slice(0, 6).join(", "))}${e.countries.length > 6 ? ` +${e.countries.length - 6}` : ""}</td><td>${esc(e.preparation_date || "—")}</td><td>${esc(e.publication_date || "—")}</td><td>${esc(e.kdp_preparation_date || "—")}</td><td class="num"><span class="pill b">${d}</span></td></tr>`; }).join("")}</tbody></table></div>` : empty("No upcoming events", "The events database returned nothing for this window.", "cal");
+    } catch (e) { $("#ul").innerHTML = errBox(e, true); }
+  },
+  async calendar(v) {
+    let cur = now(); cur.setDate(1); let cc = LS.get("calCountry", ""), cat = "";
+    v.innerHTML = header("Opportunities", "Global Event Calendar", "Holidays, religious dates, observances and commercial seasons from the RAMO events database.") +
+      `<div class="card pad"><div class="bar" style="justify-content:space-between;margin-bottom:14px"><div class="bar"><button class="btn sm" id="cp">‹</button><h3 id="cm" style="min-width:160px;text-align:center;margin:0"></h3><button class="btn sm" id="cn">›</button></div>
+      <div class="bar"><select class="in" id="ccc"><option value="">All countries</option>${["GLOBAL","US","GB","CA","AU","MA","SA","AE","EG","FR","DE","ES","IT","TR","IN","ID","MY","PK","NG","BR","MX","JP"].map(c => `<option ${c === cc ? "selected" : ""}>${c}</option>`).join("")}</select><select class="in" id="cct"><option value="">All categories</option>${["public_holiday","religious_islamic","religious","commercial","international_observance","health_awareness","professional","pets_animals","community_hobby","cultural","environmental","family"].map(c => `<option value="${c}">${label(c)}</option>`).join("")}</select></div></div><div id="calg"></div><div id="cald" style="margin-top:14px"></div></div>`;
+    const draw = async () => {
+      $("#cm").textContent = cur.toLocaleDateString(lang === "ar" ? "ar" : "en", {month: "long", year: "numeric"});
+      $("#calg").innerHTML = `<div class="sk" style="height:420px"></div>`;
+      try {
+        const y = cur.getFullYear(), m = cur.getMonth(), first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+        const mm = String(m + 1).padStart(2, "0"), qs = `/intelligence/databases/events?limit=500&date_from=${y}-${mm}-01&date_to=${y}-${mm}-${String(last.getDate()).padStart(2, "0")}${cc ? "&country=" + cc : ""}`;
+        const r = await api(qs); for (let off = 500; off < Math.min(r.total, 3000); off += 500) r.rows.push(...(await api(qs + "&offset=" + off)).rows);
+        const rows = (r.rows || []).filter(e => (!cat || e.category === cat) && e.start_date <= `${y}-${String(m + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}` && (e.end_date || e.start_date) >= `${y}-${String(m + 1).padStart(2, "0")}-01`);
+        const byDay = {}; rows.forEach(e => { const k = e.start_date.slice(8, 10) * 1; (byDay[k] = byDay[k] || []); if (!byDay[k].some(x => x.event_name === e.event_name)) byDay[k].push(e); });
+        const lead = (first.getDay() + 6) % 7, today = now().toISOString().slice(0, 10);
+        $("#calg").innerHTML = `<div class="cal">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dn">${d}</div>`).join("")}${Array.from({length: lead}, () => `<div class="d o"></div>`).join("")}${Array.from({length: last.getDate()}, (_, i) => { const d = i + 1, iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, ev = byDay[d] || []; return `<div class="d ${iso === today ? "t" : ""} ${ev.length ? "has" : ""}" data-day="${d}"><b>${d}</b>${ev.slice(0, 3).map(e => `<span class="ev ${/islamic|religious/.test(e.category) ? "rel" : e.category === "commercial" ? "com" : ""}" title="${esc(e.event_name)}">${esc(e.event_name)}</span>`).join("")}${ev.length > 3 ? `<span class="note">+${ev.length - 3}</span>` : ""}</div>`; }).join("")}</div>`;
+        $$("[data-day]").forEach(c => c.onclick = () => { const ev = byDay[c.dataset.day] || []; $("#cald").innerHTML = ev.length ? `<div class="tw"><table class="t"><thead><tr><th>Event</th><th>Category</th><th>Country</th><th>Date confidence</th><th>Prep / publish</th><th>Source</th></tr></thead><tbody>${ev.map(e => `<tr><td><b>${esc(e.event_name)}</b><div class="note">${esc((e.related_keywords || []).slice(0, 4).join(", "))}</div></td><td>${esc(label(e.category))}</td><td>${esc(e.country)}</td><td class="note">${esc((e.date_confidence || "").slice(0, 80))}</td><td>${esc(e.preparation_date || "—")} / ${esc(e.publication_date || "—")}</td><td><a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_name || "source")}</a></td></tr>`).join("")}</tbody></table></div>` : ""; });
+      } catch (e) { $("#calg").innerHTML = errBox(e, true); }
+    };
+    $("#cp").onclick = () => { cur.setMonth(cur.getMonth() - 1); draw(); }; $("#cn").onclick = () => { cur.setMonth(cur.getMonth() + 1); draw(); };
+    $("#ccc").onchange = () => { cc = $("#ccc").value; LS.set("calCountry", cc); draw(); }; $("#cct").onchange = () => { cat = $("#cct").value; draw(); };
+    api("/overview").catch(() => {}).finally(() => { cur = now(); cur.setDate(1); draw(); });
+  },
+  trademark(v) { riskPage(v, "Trademark Checker", "Check a word, phrase, product title, description or a list of keywords against 2.9M official trademark and risk records."); },
+  phrase(v) { riskPage(v, "Phrase Risk Analysis", "Paste a full listing. Every phrase is checked; matches are shown with jurisdiction, status, classes and evidence.", true); },
+  confirmed: v => dbPage(v, "confirmed", "Confirmed Restrictions", "Currently registered trademarks (registration evidence by jurisdiction and Nice class — not universal bans)."),
+  maybe: v => dbPage(v, "maybe", "Maybe Risk", "Pending, expired, abandoned and uncertain records requiring contextual review."),
+  async compare(v) {
+    const ids = LS.get("compare", []);
+    v.innerHTML = header("Workspace", "Niche Comparison", "Compare up to five niches side by side.", ids.length ? `<button class="btn" id="cclr">${ic("x")}Clear</button>` : "") + `<div id="cmp">${ids.length ? skel(2, 200) : `<div class="card">${empty("Nothing to compare", "Use the compare button on niche cards to add up to five niches.", "cols", `<p><a class="btn" href="#explorer">Open Niche Explorer</a></p>`)}</div>`}</div>`;
+    if ($("#cclr")) $("#cclr").onclick = () => { LS.set("compare", []); route(); };
+    if (!ids.length) return;
+    try {
+      const ns = (await Promise.all(ids.map(id => api(`/niches/${id}`).catch(() => null)))).filter(Boolean);
+      const rows = [["Opportunity", n => nf(n.opportunity)], ["Demand", n => nf(n.demand)], ["Competition", n => nf(n.competition)], ["Growth", n => nf(n.growth)], ["Popularity", n => nf(n.popularity)], ["Saturation", n => nf(n.saturation)], ["Confidence", n => n.confidence != null ? Math.round(n.confidence * 100) + "%" : "—"],
+        ["Observed listings", n => nf(n.competitor_count)], ["Median price", n => nf(n.price_median, 2)], ["Trend phase", n => esc(label(n.trend_phase))], ["Products", n => esc((n.product_types || []).map(label).join(", "))], ["Risk", n => riskPill(n.database_risk?.level || n.risk_level)], ["Sources", n => esc((n.platforms || []).join(", "))], ["First seen by RAMO", n => dt(n.first_seen_by_ramo_at)]];
+      $("#cmp").innerHTML = `<div class="card tw"><table class="t"><thead><tr><th></th>${ns.map(n => `<th><a href="javascript:void 0" data-niche="${esc(n.id)}">${esc(n.name)}</a> <button class="btn sm" data-rm="${esc(n.id)}">${ic("x")}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr><td><b>${t(r[0])}</b></td>${ns.map(n => `<td>${r[1](n)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      $$("[data-rm]").forEach(b => b.onclick = e => { e.stopPropagation(); LS.set("compare", ids.filter(i => i !== b.dataset.rm)); route(); });
+    } catch (e) { $("#cmp").innerHTML = errBox(e, true); }
+  },
+  async history(v) {
+    v.innerHTML = header("Workspace", "Research History", "All research jobs run by RAMO, with controls.") + `<div id="hl">${skel(2, 120)}</div>`;
+    try {
+      const r = await api("/jobs");
+      $("#hl").innerHTML = r.jobs.length ? `<div class="card tw"><table class="t"><thead><tr><th>Research</th><th>Mode</th><th>${t("Status")}</th><th class="num">Niches</th><th class="num">Dated items</th><th>Started</th><th></th></tr></thead><tbody>${r.jobs.map(j => `<tr><td><b>${esc(j.name)}</b><div class="note">${esc((j.config?.seeds || []).join(", "))}</div></td><td>${esc(label(j.config?.mode))}</td><td><span class="pill ${j.status === "completed" ? "g" : j.status === "running" ? "b" : j.status === "failed" ? "r" : ""}">${esc(label(j.status))}</span></td><td class="num">${nf(j.counters?.discovered)}</td><td class="num">${nf(j.counters?.dated_items)}</td><td>${ago(j.created_at)}</td><td><button class="btn sm" data-oj="${esc(j.id)}" data-mode="${esc(j.config?.mode)}">${t("Open")}</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="card">${empty("No research yet", "Run keyword research or discovery.", "clock")}</div>`;
+      $$("[data-oj]").forEach(b => b.onclick = () => { LS.set("activeJob", b.dataset.oj); location.hash = b.dataset.mode === "discovery" ? "#discovery" : "#keyword"; });
+    } catch (e) { $("#hl").innerHTML = errBox(e, true); }
+  },
+  async exports(v) {
+    v.innerHTML = header("Workspace", "Reports and Exports", "Complete Excel exports of the three global databases and your niche research.") + `<div class="grid g3" id="xl"></div><div class="card pad" style="margin-top:16px"><h3>Niche research workbook</h3><p class="sub">All stored niches with evidence, competitors, scores and risk.</p><button class="btn pri" id="nx">${ic("down")}Export niches</button></div>`;
+    const kinds = [["confirmed", "Confirmed Restrictions", "01_Confirmed_Restrictions"], ["maybe", "Maybe Risk", "02_Maybe_Risk"], ["events", "Holidays and Events", "03_Holidays_Events"]];
+    let st = null; try { st = await api("/intelligence/stats", {timeout: 30000}); } catch {}
+    $("#xl").innerHTML = kinds.map(k => `<div class="card pad"><h3>${t(k[1])}</h3><p class="sub">${st ? nf(st.counts[k[0]]) + " records" : ""} · split automatically past Excel's 1,048,575 rows per sheet</p><div class="bar"><button class="btn" data-gen="${k[0]}">${ic("refresh")}Regenerate</button><a class="btn pri" href="${apiBase()}/api/market/intelligence/export/${k[0]}">${ic("down")}Download</a></div></div>`).join("");
+    $$("[data-gen]").forEach(b => b.onclick = async () => { b.disabled = true; toast("Generating export — large databases take several minutes"); try { await api(`/intelligence/export/${b.dataset.gen}`, {method: "POST", body: {}, timeout: 1800000}); toast("Export ready"); } catch (e) { toast(e.message, true); } b.disabled = false; });
+    $("#nx").onclick = async () => { try { const r = await api("/export", {method: "POST", body: {include_unknown: true, limit: 500}}); const f = r.file || r.filename || r.name; if (f) location.href = `${apiBase()}/api/market/exports/${encodeURIComponent(f)}`; else toast("Export created"); } catch (e) { toast(e.message, true); } };
+  },
+  async stats(v) {
+    v.innerHTML = header("System", "Database Statistics", "Record counts, country and status coverage, and import progress.") + `<div id="sx">${skel(3, 120)}</div>`;
+    try {
+      const s = await api("/intelligence/stats", {timeout: 40000});
+      const cov = s.coverage || [], by = (k) => { const m = {}; cov.filter(c => c.kind === k).forEach(c => m[c.country] = (m[c.country] || 0) + c.records); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+      $("#sx").innerHTML = `<div class="grid g3">${[["confirmed", "Confirmed Restrictions", "ban"], ["maybe", "Maybe Risk", "alert"], ["events", "Holidays and Events", "cal"]].map(k => `<div class="card kpi"><div class="lbl">${ic(k[2])}${t(k[1])}</div><div class="val">${nf(s.counts[k[0]])}</div><div class="hint">${by(k[0]).length} countries / jurisdictions</div></div>`).join("")}</div>
+        <div class="grid g2" style="margin-top:16px"><div class="card pad"><h3>Trademark records by jurisdiction</h3>${donut(by("confirmed").concat(by("maybe")).reduce((a, [c, n]) => { const f = a.find(x => x[0] === c); f ? f[1] += n : a.push([c, n]); return a; }, []))}</div>
+        <div class="card pad"><h3>Records by status</h3>${bars(Object.entries(cov.filter(c => c.kind !== "events").reduce((m, c) => (m[c.status] = (m[c.status] || 0) + c.records, m), {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([a, b]) => [label(a), b]))}</div></div>
+        ${tmMatrix(cov)}
+        <div class="card pad" style="margin-top:16px"><h3>Event coverage</h3><p class="sub">${by("events").length} country codes</p><div class="meta">${by("events").slice(0, 80).map(([c, n]) => `<span class="pill">${esc(c)} · ${n}</span>`).join("")}</div></div>
+        <div class="card tw" style="margin-top:16px"><table class="t"><thead><tr><th>Import</th><th>State</th><th class="num">Imported</th><th>Cursor</th><th>Updated</th><th>Error</th></tr></thead><tbody>${(s.imports || []).filter(i => !/^nager:\d/.test(i.id)).slice(0, 30).map(i => `<tr><td><b>${esc(i.id)}</b></td><td><span class="pill ${i.state === "completed" ? "g" : i.state === "running" ? "b" : i.state === "failed" ? "r" : ""}">${esc(i.state)}</span></td><td class="num">${nf(i.imported)}</td><td class="note">${esc(String(i.cursor || "").slice(0, 50))}</td><td>${dt(i.updated_at)}</td><td class="note">${esc(i.error || "")}</td></tr>`).join("")}</tbody></table></div>
+        <p class="note">${esc(s.limitations || "")}</p>`;
+    } catch (e) { $("#sx").innerHTML = errBox(e, true); }
+  },
+  async sources(v) {
+    v.innerHTML = header("System", "Research Sources", "Every source RAMO can use, its access method and live health. Test any source.") + `<div id="sl">${skel(3, 80)}</div>`;
+    try {
+      const r = await api("/sources");
+      $("#sl").innerHTML = `<div class="card tw"><table class="t"><thead><tr><th>Source</th><th>Method</th><th>${t("Status")}</th><th>Last result</th><th>Coverage / limits</th><th></th></tr></thead><tbody>${r.sources.map(s => `<tr><td><b>${esc(s.name)}</b><div class="note">${esc((s.platforms || []).join(", "))}</div></td><td>${esc((s.methods || []).join(", "))}</td><td><span class="pill ${s.status === "ok" ? "g" : s.status === "disabled" ? "" : s.status === "not_checked" ? "b" : "y"}">${esc(label(s.status))}</span>${(s.missing || []).length ? `<div class="note">needs ${esc(s.missing.join(", "))}</div>` : ""}</td><td class="note">${esc(s.last_error || (s.last_ok ? "OK " + ago(s.last_ok) : ""))}</td><td class="note">${esc((s.coverage || "").slice(0, 120))}</td><td><button class="btn sm" data-st="${esc(s.id)}">Test</button></td></tr>`).join("")}</tbody></table></div>`;
+      $$("[data-st]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "Testing…"; try { const x = await api(`/sources/${b.dataset.st}/test`, {method: "POST", body: {}, timeout: 120000}); toast(`${b.dataset.st}: ${x.message || (x.ok ? "OK" : "failed")}`, !x.ok); } catch (e) { toast(e.message, true); } b.disabled = false; b.textContent = "Test"; });
+    } catch (e) { $("#sl").innerHTML = errBox(e, true); }
+  },
+  async connection(v) {
+    v.innerHTML = header("System", "RAMO Connection", "How this website reaches the local RAMO research engine.") + `<div class="grid g2"><div class="card pad" id="cs"></div><div class="card pad"><h3>Architecture</h3><p class="note">Browser → FindNich local server (127.0.0.1:5174, same origin) → authenticated RAMO Core /market API → Market Lab 1 → sources, Agent Reach, SQLite databases. The Core token never reaches the browser. The public GitHub Pages site has no backend and does not contact your computer unless you configure an address in Settings and enable the public-origin option in FindNich/config.json.</p></div></div>`;
+    const draw = async () => {
+      const t0 = performance.now(); let o = null, err = null; try { o = await api("/overview", {timeout: 12000}); } catch (e) { err = e; }
+      const ms = Math.round(performance.now() - t0);
+      $("#cs").innerHTML = `<h3>Status</h3>${err ? errBox(err) : `<div class="score-row"><b>State</b><span>${esc(t(conn.state === "busy" ? "Research engine busy" : "Connected"))}</span><span class="pill g">OK</span></div><div class="score-row"><b>Latency</b><span>${ms} ms</span><span></span></div><div class="score-row"><b>Engine</b><span>${esc(o.engine?.version || o.method_version || "Market Lab 1")}</span><span></span></div><div class="score-row"><b>Running jobs</b><span>${(o.jobs || []).filter(j => j.status === "running").length}</span><span></span></div><div class="score-row"><b>Stored niches</b><span>${nf(o.stats?.total)}</span><span></span></div>`}
+        <div class="score-row"><b>API address</b><span>${esc(apiBase() || location.origin)}</span><span></span></div><button class="btn" id="rt" style="margin-top:12px">${ic("refresh")}Test again</button>`;
+      $("#rt").onclick = () => { draw(); health(); };
+    };
+    draw();
+  },
+  settings(v) {
+    v.innerHTML = header("System", "Settings") + `<div class="grid g2"><div class="card pad"><h3>Appearance</h3><div class="bar"><button class="btn" data-th="light">${ic("sun")}Light</button><button class="btn" data-th="dark">${ic("moon")}Dark</button><button class="btn" data-lg="en">English</button><button class="btn" data-lg="ar">العربية</button></div></div>
+      <div class="card pad"><h3>RAMO address</h3><p class="sub">Leave empty when using the local FindNich app (recommended). On the public site, set <code>http://127.0.0.1:5174</code> only if you enabled public-origin access locally.</p><div class="grid"><input class="in" id="ab" value="${esc(apiBase())}" placeholder="RAMO gateway URL, e.g. https://ramo.example.com (empty = same origin)"><input class="in" id="ak" type="password" placeholder="Access key${LS.get("accessKey", "") ? " (saved)" : ""}"><input class="in" id="adk" type="password" placeholder="Administrator key (only for API Manager changes)${LS.get("adminKey", "") ? " (saved)" : ""}"><button class="btn pri" id="abs">${t("Save")}</button></div></div>
+      <div class="card pad"><h3>Notifications</h3><p class="sub">Browser notifications when a research job finishes.</p><button class="btn" id="nt">${ic("alert")}Enable notifications</button></div>
+      <div class="card pad"><h3>API keys</h3><p class="sub">Marketplace and social API keys (Etsy, USPTO, …) are configured in RAMO Desktop → Market Lab 1 → Sources. Keys never reach this website.</p><a class="btn" href="#sources">Open sources</a></div></div>`;
+    $$("[data-th]").forEach(b => b.onclick = () => setTheme(b.dataset.th)); $$("[data-lg]").forEach(b => b.onclick = () => { lang = b.dataset.lg; LS.set("lang", lang); applyLang(); route(); });
+    $("#abs").onclick = () => { LS.set("apiBase", $("#ab").value.trim()); if ($("#ak").value) LS.set("accessKey", $("#ak").value.trim()); if ($("#adk").value) LS.set("adminKey", $("#adk").value.trim()); toast("Saved"); health(); };
+    $("#nt").onclick = async () => { const p = await Notification.requestPermission(); LS.set("notify", p === "granted"); toast(p === "granted" ? "Notifications enabled" : "Notifications blocked"); };
+  },
+};
+function riskPage(v, title, sub, listing = false) {
+  v.innerHTML = header("Protection", title, sub) + `<div class="card pad"><label class="field">${listing ? "Listing title / description" : "Words, phrases or keywords (one per line)"}<textarea class="in" id="rt" placeholder="${listing ? "Funny Dog Mom Shirt – Best Dog Mama Ever Gift" : "dog mom\ncat lady\njust do it"}"></textarea></label>
+    <div class="bar" style="margin-top:12px;justify-content:space-between"><div class="bar"><select class="in" id="rc"><option value="">All jurisdictions</option><option value="AU">Australia</option><option value="CA">Canada</option></select><input class="in" id="rn" placeholder="Nice class (e.g. 25 = clothing)" style="width:230px"></div><button class="btn pri" id="rgo">${ic("shield")}${t("Check phrases")}</button></div>
+    <p class="note" style="margin:10px 0 0">Covers official records from IP Australia and CIPO (Canada) plus derived risk records. Other jurisdictions are not yet in the database. A registered word is not banned everywhere; no match is not legal clearance.</p></div><div id="rr" style="margin-top:16px"></div>`;
+  $("#rgo").onclick = async () => {
+    const raw = $("#rt").value.trim(); if (!raw) return;
+    const parts = listing ? [raw] : raw.split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 25);
+    $("#rr").innerHTML = skel(2, 100);
+    try {
+      const res = await Promise.all(parts.map(p => api("/intelligence/risk", {method: "POST", body: {text: p, country: $("#rc").value, nice_class: $("#rn").value.trim()}})));
+      $("#rr").innerHTML = res.map((r, i) => `<div class="card" style="margin-bottom:16px"><div class="pad bar" style="justify-content:space-between"><h3><bdi>${esc(parts[i].slice(0, 120))}</bdi></h3>${riskPill(r.level)}</div>${r.explanation ? `<p class="pad note" style="padding-top:0">${esc(r.explanation)}</p>` : ""}${(r.findings || []).length ? riskTable(r.findings) : `<div class="pad note">No matching record in the loaded databases.</div>`}${(r.similar_spellings || []).length ? `<div class="pad note">Similar spellings: ${esc(r.similar_spellings.map(s => s.term || s).join(", "))}</div>` : ""}</div>`).join("");
+    } catch (e) { $("#rr").innerHTML = errBox(e); }
+  };
+}
+async function dbPage(v, kind, title, sub) {
+  const st = {q: "", country: "", offset: 0, limit: 50};
+  v.innerHTML = header("Protection", title, sub, `<a class="btn" href="${apiBase()}/api/market/intelligence/export/${kind}">${ic("down")}${t("Export")}</a>`) +
+    `<div class="card pad" style="margin-bottom:14px"><div class="bar"><input class="in" id="dq" placeholder="Search term (e.g. love, nurse, coffee)" style="flex:1;min-width:220px"><select class="in" id="dc"><option value="">All jurisdictions</option><option>AU</option><option>CA</option></select><button class="btn pri" id="dgo">${ic("search")}${t("Search")}</button></div></div><div id="dr">${skel(1, 300)}</div>`;
+  const load = async () => {
+    $("#dr").innerHTML = `<div class="card"><div class="sk" style="height:320px"></div></div>`;
+    try {
+      const r = await api(`/intelligence/databases/${kind}?limit=${st.limit}&offset=${st.offset}${st.q ? "&q=" + encodeURIComponent(st.q) : ""}${st.country ? "&country=" + st.country : ""}`, {timeout: 60000});
+      const rows = r.rows || [];
+      $("#dr").innerHTML = rows.length ? `<div class="card tw"><table class="t"><thead><tr><th>Term</th><th>${t("Country")}</th><th>${t("Status")}</th><th>Classes</th><th>${kind === "confirmed" ? "Owner" : "Potential rights holder"}</th><th>Dates</th><th>Evidence</th></tr></thead><tbody>${rows.map(e => `<tr><td><b>${esc(e.term)}</b><div class="note">${esc(e.application_number || e.record_id)}</div></td><td>${esc(e.jurisdiction || e.country)}</td><td><span class="pill ${kind === "confirmed" ? "r" : "y"}">${esc(label(e.registration_status || e.risk_category))}</span></td><td>${esc([].concat(e.nice_classification || e.product_category || []).join(", ") || "—")}</td><td>${esc(e.trademark_owner || e.potential_rights_holder || "—")}</td><td class="note">${esc(e.registration_date || e.evidence?.filing_date || "")}${e.expiration_date ? " → " + esc(e.expiration_date) : ""}</td><td><a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.official_source || e.source_name || "source").slice(0, 30)} ${ic("ext")}</a></td></tr>`).join("")}</tbody></table>
+        <div class="pager"><span>${nf(st.offset + 1)}–${nf(st.offset + rows.length)} of ${nf(r.total)}</span><span class="bar"><button class="btn sm" id="pp" ${st.offset ? "" : "disabled"}>‹ Prev</button><button class="btn sm" id="pn" ${st.offset + rows.length < r.total ? "" : "disabled"}>Next ›</button></span></div></div>` : `<div class="card">${empty(t("No results"), "No record matches this search.", "db")}</div>`;
+      if ($("#pp")) { $("#pp").onclick = () => { st.offset = Math.max(0, st.offset - st.limit); load(); }; $("#pn").onclick = () => { st.offset += st.limit; load(); }; }
+    } catch (e) { $("#dr").innerHTML = errBox(e, true); }
+  };
+  $("#dgo").onclick = () => { st.q = $("#dq").value.trim(); st.country = $("#dc").value; st.offset = 0; load(); };
+  $("#dq").onkeydown = e => { if (e.key === "Enter") $("#dgo").click(); };
+  load();
+}
+
+function publicGate(v, page) {
+  v.innerHTML = header("Public website", TITLES[page] || "FindNich", "") + `<div class="card pad" style="max-width:860px"><div class="empty" style="text-align:start;padding:10px 4px">
+    <div class="ei">${ic("plug")}</div><b>This research tool runs on your own RAMO engine</b>
+    <p>FindNich's research — keyword research, discovery, galleries, trademark checks and the 2.9M-record databases — is performed by RAMO Market Lab 1 on the owner's computer. This public GitHub Pages copy has no backend, so nothing here is simulated and no data is shown.</p>
+    <p><b>On the RAMO computer:</b> open <code>Start FindNich.cmd</code> and use <code>http://127.0.0.1:5174</code> — the full application with live data.</p>
+    <p class="bar"><a class="btn pri" href="about/">${ic("ext")}About FindNich</a><a class="btn" href="about/#privacy">Privacy</a><a class="btn" href="about/#terms">Terms</a><a class="btn" href="#connection">${ic("plug")}Connection details</a></p></div></div>`;
+}
+
+
+const PLANNED = [
+  ["marketplace","Amazon Product Advertising API","Requires an Amazon Associates account with qualifying sales; adapter not implemented.","https://webservices.amazon.com/paapi5/documentation/"],
+  ["marketplace","eBay Browse API","Free developer account; adapter not implemented yet.","https://developer.ebay.com/my/keys"],
+  ["social","YouTube Data API v3","Free Google Cloud key; adapter not implemented yet (Agent Reach YouTube works without a key).","https://console.cloud.google.com/apis/library/youtube.googleapis.com"],
+  ["social","Reddit API","Free script app; adapter not implemented yet (Agent Reach Reddit works without a key).","https://www.reddit.com/prefs/apps"],
+  ["social","X / Twitter API","Free tier is write-only; search needs a paid plan — not used.","https://developer.x.com/"],
+  ["social","Instagram / Facebook Graph API","Requires a business account and app review; not implemented.","https://developers.facebook.com/"],
+  ["social","Pinterest API","Requires app approval; not implemented.","https://developers.pinterest.com/"],
+  ["social","TikTok Research API","Restricted to approved researchers; not implemented.","https://developers.tiktok.com/products/research-api/"],
+  ["trademark","USPTO Open Data Portal","Free API key; enables US trademark bulk import (adapter planned next).","https://data.uspto.gov/apis/getting-started"],
+  ["trademark","EUIPO","Bulk/API access requires an agreement with EUIPO.","https://dev.euipo.europa.eu/"],
+  ["trademark","WIPO Global Brand Database","Terms prohibit automated bulk collection — not used.","https://branddb.wipo.int/"],
+  ["events","Calendarific","Free tier key; adapter not implemented (Nager.Date + RAMO catalog are used).","https://calendarific.com/"],
+];
+async function apiManager(v) {
+  v.innerHTML = header("System", "API Manager", "Add credentials, test connections and let RAMO route each API to research automatically. Secrets are encrypted on this PC (Windows DPAPI) and never shown again.") + `<div id="am">${skel(3, 120)}</div>`;
+  let src; try { src = (await api("/sources")).sources; } catch (e) { $("#am").innerHTML = errBox(e, true); return; }
+  const configurable = src.filter(s => (s.fields || []).length || (s.requires || []).length);
+  const STAT = s => !s.enabled && !(s.missing || []).length ? ["Disabled", ""] : (s.missing || []).length ? ["Not configured", ""] : s.status === "ok" ? ["Connected", "g"] : s.status === "error" ? [/401|403|auth/i.test(s.last_error || "") ? "Authentication failed" : /429|quota|rate/i.test(s.last_error || "") ? "Rate limited" : "Temporarily unavailable", "r"] : ["Configured — not tested", "b"];
+  const groups = {marketplace: "Marketplaces", social: "Social media", trademark: "Trademark databases", search: "Search and images", events: "Events and trends", research: "Research sources"};
+  const row = s => { const st = STAT(s); return `<div class="card pad" style="margin-bottom:12px" data-api="${esc(s.id)}"><div class="bar" style="justify-content:space-between"><div><h3>${esc(s.name)}</h3><div class="meta">${(s.capabilities || []).map(c => `<span class="pill p">${esc(label(c))}</span>`).join("")}</div></div><span class="pill ${st[1]}">${st[0]}</span></div>
+    <p class="note">${esc(s.coverage || "")}</p>
+    <div class="grid g2" style="margin-top:8px">${(s.fields || (s.requires || []).map(k => ({key: k, label: label(k)}))).map(f => `<label class="field">${esc(f.label)}${f.help ? ` <span class="note">— ${esc(f.help)}</span>` : ""}<input class="in" data-f="${esc(f.key)}" type="${f.secret ? "password" : "text"}" autocomplete="off" placeholder="${s.config?.[f.key] ? (f.secret ? "•••••• saved (leave empty to keep)" : esc(s.config[f.key])) : "not set"}"></label>`).join("")}</div>
+    <div class="bar" style="margin-top:12px;justify-content:space-between"><div class="note">${s.last_success ? "Last success " + ago(s.last_success) : ""}${s.last_error ? ` · last error: ${esc(s.last_error.slice(0, 140))}` : ""}${s.calls ? ` · ${nf(s.calls)} requests` : ""}${s.signup_url || s.docs_url ? ` · <a href="${esc(s.signup_url || s.docs_url)}" target="_blank" rel="noopener">Get credentials ${ic("ext")}</a>` : ""}</div>
+    <div class="bar"><button class="btn sm" data-act="remove">Remove</button><button class="btn sm" data-act="${s.enabled ? "disable" : "enable"}">${s.enabled ? "Disable" : "Enable"}</button><button class="btn sm" data-act="test">Test connection</button><button class="btn sm pri" data-act="save">${t("Save")}</button></div></div><div class="note" data-out></div></div>`; };
+  const cats = {}; configurable.forEach(s => (cats[s.category || "research"] = cats[s.category || "research"] || []).push(s));
+  $("#am").innerHTML = Object.entries(groups).map(([k, g]) => (cats[k] || PLANNED.some(p => p[0] === k)) ? `<h2 style="font-size:17px;margin:22px 0 10px">${esc(g)}</h2>${(cats[k] || []).map(row).join("")}${PLANNED.filter(p => p[0] === k).map(p => `<div class="card pad" style="margin-bottom:12px;opacity:.85"><div class="bar" style="justify-content:space-between"><h3>${esc(p[1])}</h3><span class="pill">No adapter yet</span></div><p class="note">${esc(p[2])} <a href="${esc(p[3])}" target="_blank" rel="noopener">Provider site ${ic("ext")}</a></p></div>`).join("")}` : "").join("") +
+    `<h2 style="font-size:17px;margin:22px 0 10px">Custom API</h2><p class="note">Use the “Custom provider” card above (URL template with {term}, optional key) for simple JSON search APIs. APIs needing OAuth or complex mapping need a dedicated adapter — FindNich will not pretend they work.</p>`;
+  $$("[data-api]").forEach(card => $$("[data-act]", card).forEach(b => b.onclick = async () => {
+    const id = card.dataset.api, out = $("[data-out]", card), act = b.dataset.act; b.disabled = true;
+    try {
+      if (act === "save") { const config = {}; $$("[data-f]", card).forEach(i => { if (i.value.trim()) config[i.dataset.f] = i.value.trim(); }); await api(`/sources/${id}`, {method: "PUT", body: {enabled: true, config}}); out.textContent = "Saved and enabled. Testing…"; const r = await api(`/sources/${id}/test`, {method: "POST", body: {}, timeout: 120000}); out.textContent = (r.ok ? "✔ " : "✖ ") + (r.message || ""); }
+      if (act === "test") { const r = await api(`/sources/${id}/test`, {method: "POST", body: {}, timeout: 120000}); out.textContent = (r.ok ? "✔ " : "✖ ") + (r.message || ""); }
+      if (act === "enable" || act === "disable") { await api(`/sources/${id}`, {method: "PUT", body: {enabled: act === "enable"}}); apiManager(v); return; }
+      if (act === "remove") { if (!confirm("Remove the stored credentials for this API?")) { b.disabled = false; return; } const config = {}; $$("[data-f]", card).forEach(i => config[i.dataset.f] = ""); await api(`/sources/${id}`, {method: "PUT", body: {enabled: false, config}}); apiManager(v); return; }
+    } catch (e) { out.textContent = "✖ " + e.message; }
+    b.disabled = false;
+  }));
+}
+
+
+const TM_REGISTRIES = [
+  ["AU","Australia","IP Australia — IP RAPID (CC BY 4.0)","collected","Bulk ZIP; owners/classes not in imported tables"],
+  ["CA","Canada","CIPO researcher datasets (OGL-Canada)","collected","Owners + Nice classes included; release 2025-01-28"],
+  ["US","United States","USPTO Open Data Portal","pending_key","Free ODP API key required (API Manager); adapter planned"],
+  ["EU","European Union","EUIPO","agreement","Bulk/API access requires an agreement"],
+  ["INT","International (Madrid)","WIPO Global Brand Database / Madrid Monitor","blocked","Terms prohibit automated bulk collection"],
+  ["GB","United Kingdom","UK IPO","blocked","Automated download returned HTTP 403"],
+  ["FR","France","INPI data.inpi.fr","investigating","Open data portal needs a free account; not yet configured"],
+  ["DE","Germany","DPMA DPMAconnect","investigating","Registration-based bulk service; terms under review"],
+  ["ES","Spain","OEPM","investigating","No verified free bulk export found yet"],
+  ["IT","Italy","UIBM","investigating","No verified free bulk export found yet"],
+  ["MA","Morocco","OMPIC","investigating","Search portal only; no public bulk dataset found"],
+  ["CN","China","CNIPA","investigating","No public bulk export found"],
+  ["JP","Japan","JPO / J-PlatPat","investigating","Bulk data via JPO requires application"],
+  ["KR","South Korea","KIPRIS Plus","investigating","API requires registration (free tier possible)"],
+  ["IN","India","IP India","investigating","Search portal only"],
+  ["BR","Brazil","INPI Brazil","investigating","Weekly RPI journal XML publicly downloadable — candidate source"],
+  ["MX","Mexico","IMPI","investigating","Search portal only"],
+  ["TR","Türkiye","TÜRKPATENT","investigating","Search portal only"],
+  ["SA","Saudi Arabia","SAIP","investigating","Search portal only"],
+  ["AE","United Arab Emirates","Ministry of Economy","investigating","Search portal only"],
+  ["OAPI","OAPI (17 African states)","OAPI","investigating","No bulk dataset found"],
+  ["ARIPO","ARIPO","ARIPO","investigating","No bulk dataset found"],
+  ["NZ","New Zealand","IPONZ","investigating","API requires registration"],
+  ["SG","Singapore","IPOS","investigating","Open data candidates under review"],
+];
+const TM_STATUS = {collected: ["Collected", "g"], pending_key: ["Pending API key", "b"], agreement: ["Needs agreement", "y"], blocked: ["Not permitted / blocked", "r"], investigating: ["Investigating", ""]};
+function tmMatrix(cov) {
+  const recs = {}; cov.filter(c => c.kind !== "events").forEach(c => recs[c.country] = (recs[c.country] || 0) + c.records);
+  return `<div class="card tw" style="margin-top:16px"><div class="pad"><h3>Trademark jurisdiction coverage</h3><p class="sub">Every registry investigated so far, with its real access status. Coverage is not worldwide yet.</p></div><table class="t"><thead><tr><th>Jurisdiction</th><th>Official source</th><th>Status</th><th class="num">Records imported</th><th>Limitation / next step</th></tr></thead><tbody>${TM_REGISTRIES.map(r => `<tr><td><b>${esc(r[1])}</b> <span class="note">${esc(r[0])}</span></td><td>${esc(r[2])}</td><td><span class="pill ${TM_STATUS[r[3]][1]}">${TM_STATUS[r[3]][0]}</span></td><td class="num">${nf(recs[r[0]] || 0)}</td><td class="note">${esc(r[4])}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ---------- shell: sidebar, router, theme, language, search ---------- */
+function buildNav() {
+  const shut = LS.get("shut", []), cur = (location.hash || "#dashboard").slice(1);
+  $("#nav").innerHTML = NAV.map(([g, items]) => `<div class="grp ${shut.includes(g) ? "shut" : ""}" data-g="${g}"><button>${esc(t(g))}<i>▾</i></button><ul>${items.map(([id, name, icon]) => `<li><a class="nl ${cur === id ? "on" : ""}" href="#${id}" data-tip="${esc(t(name))}">${ic(icon)}<span>${esc(t(name))}</span></a></li>`).join("")}</ul></div>`).join("");
+  $$(".grp>button").forEach(b => b.onclick = () => { const g = b.parentElement; g.classList.toggle("shut"); LS.set("shut", $$(".grp.shut").map(x => x.dataset.g)); });
 }
 function route() {
-  const id = (location.hash || "#home").slice(1).split("?")[0];
-  const page = $("#p-" + id) ? id : "home";
-  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "p-" + page));
-  document.querySelectorAll("nav.main a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
-  $("#nav").classList.remove("open"); window.scrollTo(0, 0);
+  const id = (location.hash || "#dashboard").slice(1).split("?")[0], page = PAGES[id] ? id : "dashboard";
+  clearTimeout(jobTimer); closeDrawer(); $("#app").classList.remove("mopen");
+  $$("#nav a.nl").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
+  document.title = `${t(TITLES[page] || "Dashboard")} · FindNich`;
+  autoCollect.budget = 6; const v = $("#view"); v.innerHTML = `<div class="page"></div>`;
+  if (isPublic && !apiBase() && !["settings", "connection"].includes(page)) { publicGate(v.firstChild, page); window.scrollTo(0, 0); return; }
+  PAGES[page](v.firstChild);
+  window.scrollTo(0, 0);
 }
-const theme = store.get("fn.theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-document.documentElement.dataset.theme = theme;
-$("#theme").onclick = () => { const v = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = v; store.set("fn.theme", v); };
-$("#lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("fn.lang", lang); render(); };
-$("#menu").onclick = () => { const n = $("#nav"); n.classList.toggle("open"); $("#menu").setAttribute("aria-expanded", n.classList.contains("open")); };
-["#fCat", "#fCountry", "#fProduct"].forEach(s => $(s).onchange = renderEvents);
-addEventListener("hashchange", route);
-render(); route(); loadEvents();
+function setTheme(th) { document.documentElement.dataset.theme = th; LS.set("theme", th); $("#themeBtn").innerHTML = ic(th === "dark" ? "sun" : "moon"); }
+function applyLang() { document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; $("#langBtn").textContent = lang === "ar" ? "EN" : "ع"; $("#gs").placeholder = t("Search niches or start keyword research…"); buildNav(); setConn(conn.state, conn.detail); }
+function init() {
+  setTheme(LS.get("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  $("#mBtn").innerHTML = ic("menu"); $("#cBtn").innerHTML = ic("side"); $("#gsIcon").innerHTML = ic("search");
+  if (LS.get("collapsed", false)) $("#app").classList.add("collapsed");
+  $("#cBtn").onclick = () => { $("#app").classList.toggle("collapsed"); LS.set("collapsed", $("#app").classList.contains("collapsed")); };
+  $("#mBtn").onclick = () => $("#app").classList.toggle("mopen");
+  $("#themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  $("#langBtn").onclick = () => { lang = lang === "ar" ? "en" : "ar"; LS.set("lang", lang); applyLang(); route(); };
+  $("#conn").onclick = () => location.hash = "#connection";
+  // global search with suggestions from stored niches
+  let h; const gs = $("#gs"), sg = $("#sugg");
+  gs.oninput = () => { clearTimeout(h); const q = gs.value.trim(); if (q.length < 2) { sg.classList.remove("on"); return; } h = setTimeout(async () => {
+    try { const r = await api("/niches/search", {method: "POST", body: {q, limit: 6, include_unknown: true}});
+      sg.innerHTML = r.items.map(n => `<button data-niche="${esc(n.id)}"><b>${esc(n.name)}</b> <small>${nf(n.opportunity)} opportunity · ${esc((n.product_types || []).map(label).join(", "))}</small></button>`).join("") + `<button data-kw="${esc(q)}">${ic("key")} Research “<b>${esc(q)}</b>” with RAMO</button>`;
+      sg.classList.add("on"); $$("[data-kw]", sg).forEach(b => b.onclick = () => { LS.set("lastSeeds", b.dataset.kw); sg.classList.remove("on"); location.hash = "#keyword"; if (location.hash === "#keyword") route(); });
+    } catch (e) { sg.innerHTML = `<div class="pad note">${esc(e.message)}</div>`; sg.classList.add("on"); } }, 250); };
+  gs.onkeydown = e => { if (e.key === "Enter" && gs.value.trim()) { LS.set("f.explorer", {q: gs.value.trim(), include_unknown: true}); sg.classList.remove("on"); location.hash = "#explorer"; route(); } };
+  document.addEventListener("click", e => { if (!e.target.closest(".gsearch")) sg.classList.remove("on"); });
+  applyLang(); addEventListener("hashchange", route); health(); route();
+}
+init();
