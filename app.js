@@ -569,7 +569,14 @@ const PAGES = {
       const t0 = performance.now(); let o = null, err = null; try { o = await api("/overview", {timeout: 12000}); } catch (e) { err = e; }
       const ms = Math.round(performance.now() - t0);
       $("#cs").innerHTML = `<h3>Status</h3>${err ? errBox(err) : `<div class="score-row"><b>State</b><span>${esc(t(conn.state === "busy" ? "Research engine busy" : "Connected"))}</span><span class="pill g">OK</span></div><div class="score-row"><b>Latency</b><span>${ms} ms</span><span></span></div><div class="score-row"><b>Engine</b><span>${esc(o.engine?.version || o.method_version || "Market Lab 1")}</span><span></span></div><div class="score-row"><b>Running jobs</b><span>${(o.jobs || []).filter(j => j.status === "running").length}</span><span></span></div><div class="score-row"><b>Stored niches</b><span>${nf(o.stats?.total)}</span><span></span></div>`}
-        <div class="score-row"><b>API address</b><span>${esc(apiBase() || location.origin)}</span><span></span></div><button class="btn" id="rt" style="margin-top:12px">${ic("refresh")}Test again</button>`;
+        <div class="score-row"><b>API address</b><span>${esc(apiBase() || location.origin)}</span><span></span></div><button class="btn" id="rt" style="margin-top:12px">${ic("refresh")}Test again</button>
+        <div id="pubc" style="margin-top:16px"></div>`;
+      if (!isPublic) fetch("/api/gateway").then(r => r.json()).then(g => {
+        if (!g.enabled || !g.access_key || !(g.public_hosts || []).length) { $("#pubc").innerHTML = `<p class="note">Public gateway is off (FindNich/config.json → public_gateway).</p>`; return; }
+        const link = `https://barbonselvar.github.io/findnich/#connect?base=${encodeURIComponent("https://" + g.public_hosts[0])}&key=${encodeURIComponent(g.access_key)}&admin=${encodeURIComponent(g.admin_key)}`;
+        $("#pubc").innerHTML = `<h3>Public website</h3><p class="note">Public RAMO address: <b>https://${esc(g.public_hosts[0])}</b>. Open the link below in the browser you want to use (once per browser). It stores the access and admin keys in that browser only; keep the link private.</p><a class="btn pri" href="${esc(link)}" target="_blank" rel="noopener">${ic("ext")}Open connected public website</a> <button class="btn" id="cpl">Copy link</button>`;
+        $("#cpl").onclick = () => navigator.clipboard.writeText(link).then(() => toast("Link copied — keep it private"));
+      }).catch(() => {});
       $("#rt").onclick = () => { draw(); health(); };
     };
     draw();
@@ -617,12 +624,21 @@ async function dbPage(v, kind, title, sub) {
   load();
 }
 
+function bindGate() {
+  const b = $("#gsave"); if (!b) return;
+  b.onclick = async () => { const base = $("#gb").value.trim().replace(/\/$/, ""), key = $("#gk").value.trim();
+    if (!/^https:\/\//.test(base) || !key) { toast("Enter the https address and the access key", true); return; }
+    LS.set("apiBase", base); LS.set("accessKey", key); await health(); if (conn.state === "ok" || conn.state === "busy") { toast("Connected to RAMO"); route(); } else toast("Saved, but RAMO did not answer: " + conn.detail, true); };
+}
 function publicGate(v, page) {
   v.innerHTML = header("Public website", TITLES[page] || "FindNich", "") + `<div class="card pad" style="max-width:860px"><div class="empty" style="text-align:start;padding:10px 4px">
     <div class="ei">${ic("plug")}</div><b>This research tool runs on your own RAMO engine</b>
     <p>FindNich's research — keyword research, discovery, galleries, trademark checks and the 2.9M-record databases — is performed by RAMO Market Lab 1 on the owner's computer. This public GitHub Pages copy has no backend, so nothing here is simulated and no data is shown.</p>
     <p><b>On the RAMO computer:</b> open <code>Start FindNich.cmd</code> and use <code>http://127.0.0.1:5174</code> — the full application with live data.</p>
-    <p class="bar"><a class="btn pri" href="#about">About FindNich</a><a class="btn" href="#privacy">Privacy</a><a class="btn" href="#terms">Terms</a><a class="btn" href="#connection">${ic("plug")}Connection details</a></p></div></div>`;
+    <h3 style="margin-top:18px">Connect this browser to your RAMO</h3>
+    <p class="note">Easiest: on the RAMO computer open <code>http://127.0.0.1:5174/#connection</code> and click <b>Open connected public website</b>. Or paste the details here once — they are stored only in this browser.</p>
+    <div class="grid" style="max-width:560px"><input class="in" id="gb" placeholder="RAMO address, e.g. https://your-pc.your-tailnet.ts.net"><input class="in" id="gk" type="password" placeholder="Access key"><button class="btn pri" id="gsave">${ic("plug")}Connect</button></div>
+    <p class="bar" style="margin-top:16px"><a class="btn" href="#about">About FindNich</a><a class="btn" href="#privacy">Privacy</a><a class="btn" href="#terms">Terms</a><a class="btn" href="#connection">${ic("plug")}Connection details</a></p></div></div>`;
 }
 
 
@@ -730,13 +746,24 @@ function route() {
   $$("#nav a.nl").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
   document.title = `${t(TITLES[page] || "Dashboard")} · FindNich`;
   autoCollect.budget = 6; const v = $("#view"); v.innerHTML = `<div class="page"></div>`;
-  if (isPublic && !apiBase() && !["settings", "connection", "about", "privacy", "terms", "contact"].includes(page)) { publicGate(v.firstChild, page); window.scrollTo(0, 0); return; }
+  if (isPublic && !apiBase() && !["settings", "connection", "about", "privacy", "terms", "contact"].includes(page)) { publicGate(v.firstChild, page); bindGate(); window.scrollTo(0, 0); return; }
   PAGES[page](v.firstChild);
   window.scrollTo(0, 0);
 }
 function setTheme(th) { document.documentElement.dataset.theme = th; LS.set("theme", th); $("#themeBtn").innerHTML = ic(th === "dark" ? "sun" : "moon"); }
 function applyLang() { document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; $("#langBtn").textContent = lang === "ar" ? "EN" : "ع"; $("#gs").placeholder = t("Search niches or start keyword research…"); buildNav(); setConn(conn.state, conn.detail); }
+function consumeConnectLink() {
+  const h = location.hash;
+  if (!h.startsWith("#connect?")) return false;
+  const q = new URLSearchParams(h.slice(9));
+  if (q.get("base")) LS.set("apiBase", q.get("base"));
+  if (q.get("key")) LS.set("accessKey", q.get("key"));
+  if (q.get("admin")) LS.set("adminKey", q.get("admin"));
+  history.replaceState(null, "", location.pathname + "#dashboard");
+  return true;
+}
 function init() {
+  const linked = consumeConnectLink();
   setTheme(LS.get("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   $("#mBtn").innerHTML = ic("menu"); $("#cBtn").innerHTML = ic("side"); $("#gsIcon").innerHTML = ic("search");
   if (LS.get("collapsed", false)) $("#app").classList.add("collapsed");
@@ -755,5 +782,6 @@ function init() {
   gs.onkeydown = e => { if (e.key === "Enter" && gs.value.trim()) { LS.set("f.explorer", {q: gs.value.trim(), include_unknown: true}); sg.classList.remove("on"); location.hash = "#explorer"; route(); } };
   document.addEventListener("click", e => { if (!e.target.closest(".gsearch")) sg.classList.remove("on"); });
   applyLang(); addEventListener("hashchange", route); health(); route();
+  if (linked) toast("RAMO connection saved in this browser");
 }
 init();
